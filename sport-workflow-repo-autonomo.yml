@@ -1,0 +1,94 @@
+name: Sport Radar server
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: "Azzera tutto e riparti dal capitale iniziale (1 = si)"
+        default: "0"
+      resume:
+        description: "Sblocca il limite di perdita dopo averlo raggiunto (1 = si)"
+        default: "0"
+      force:
+        description: "Esegui subito anche se l'ultimo ciclo e recente (1 = si)"
+        default: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sport
+  cancel-in-progress: false
+
+jobs:
+  ciclo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Carica lo stato (branch sport-data, cifrato)
+        env:
+          DASH_USER: ${{ secrets.DASH_USER }}
+          DASH_PASS: ${{ secrets.DASH_PASS }}
+        run: |
+          mkdir -p state out
+          if [ -z "$DASH_USER" ] || [ -z "$DASH_PASS" ]; then
+            echo "Imposta i secret DASH_USER e DASH_PASS."; exit 1
+          fi
+          if git ls-remote --exit-code --heads origin sport-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin sport-data
+            if git show FETCH_HEAD:state.enc.json > out/in.enc.json 2>/dev/null; then
+              node engine/vault.mjs open out/in.enc.json state/sport.json
+            fi
+          fi
+
+      - name: Esegui il ciclo
+        env:
+          STATE_FILE: state/sport.json
+          RESET: ${{ github.event.inputs.reset == '1' && '1' || '' }}
+          RESUME: ${{ github.event.inputs.resume == '1' && '1' || '' }}
+          FORCE: ${{ github.event.inputs.force == '1' && '1' || '' }}
+          SIM_START: ${{ vars.SIM_START }}
+          STAKE_PCT: ${{ vars.STAKE_PCT }}
+          STAKE_MAX: ${{ vars.STAKE_MAX }}
+          MIN_EDGE: ${{ vars.MIN_EDGE }}
+          MAX_ODDS: ${{ vars.MAX_ODDS }}
+          MAX_PER_CYCLE: ${{ vars.MAX_PER_CYCLE }}
+          LOSS_LIMIT_PCT: ${{ vars.LOSS_LIMIT_PCT }}
+          LOSS_MODE: ${{ vars.LOSS_MODE }}
+          DAILY_BUDGET_PCT: ${{ vars.DAILY_BUDGET_PCT }}
+          LEAGUES: ${{ vars.LEAGUES }}
+          REAL_MODE: ${{ vars.REAL_MODE }}
+          REAL_BANKROLL: ${{ vars.REAL_BANKROLL }}
+          KILL_SWITCH: ${{ vars.KILL_SWITCH }}
+          ODDS_REGIONS: ${{ vars.ODDS_REGIONS }}
+          ODDS_EVERY_MIN: ${{ vars.ODDS_EVERY_MIN }}
+          ODDS_MAX_SPORTS: ${{ vars.ODDS_MAX_SPORTS }}
+          ODDS_MIN_EDGE: ${{ vars.ODDS_MIN_EDGE }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node engine/run.mjs
+
+      - name: Pubblica lo stato cifrato
+        env:
+          DASH_USER: ${{ secrets.DASH_USER }}
+          DASH_PASS: ${{ secrets.DASH_PASS }}
+        run: |
+          [ -f state/sport.json ] || exit 0
+          rm -rf pub && mkdir pub
+          node engine/vault.mjs seal state/sport.json pub/state.enc.json
+          cd pub
+          git init -q -b sport-data
+          git config user.name "radar-bot"
+          git config user.email "radar-bot@users.noreply.github.com"
+          git add state.enc.json
+          git commit -q -m "stato $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sport-data

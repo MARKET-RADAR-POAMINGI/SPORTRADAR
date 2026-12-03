@@ -1,0 +1,2204 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sport Radar · server GitHub</title>
+<style>
+  :root{
+    --bg:#080b12; --bg2:#0d1220; --card:#111827; --card2:#151d2e;
+    --line:#1f2a3d; --line2:#2a3850;
+    --txt:#e8eefc; --dim:#8b9ab5; --dim2:#5f6f8c;
+    --green:#22d18b; --red:#ff5c72; --amber:#ffb020;
+    --cyan:#38bdf8; --violet:#a78bfa;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 600px at 12% -8%, #12233d 0%, transparent 60%),
+      radial-gradient(900px 500px at 92% 0%, #1a1430 0%, transparent 55%),
+      var(--bg);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    min-height:100vh; padding:22px 18px 60px; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1280px;margin:0 auto}
+
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-bottom:20px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{
+    width:44px;height:44px;border-radius:13px;flex:0 0 auto;
+    background:linear-gradient(145deg,#22d18b,#0ea5e9 60%,#7c3aed);
+    display:grid;place-items:center;font-size:22px;
+    box-shadow:0 8px 26px -8px rgba(34,209,139,.55);
+  }
+  h1{font-size:21px;font-weight:750;letter-spacing:-.4px;line-height:1.15}
+  h1 span{color:var(--dim);font-weight:500;font-size:13px;display:block;letter-spacing:0;margin-top:2px}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-items:center}
+  .badge{
+    font-size:10.5px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;
+    padding:6px 11px;border-radius:999px;border:1px solid;
+  }
+  .b-sim{color:#ffd479;border-color:#5c4410;background:#2a1f06}
+  .b-live{color:var(--green);border-color:#14503a;background:#07231a;display:flex;align-items:center;gap:7px}
+  .b-live.off{color:var(--red);border-color:#5a1f2a;background:#2a0b12}
+  .b-cf{color:var(--cyan);border-color:#12455c;background:#06202b}
+  .dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 currentColor;animation:pulse 2s infinite}
+  .b-live.off .dot{animation:none}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,209,139,.6)}70%{box-shadow:0 0 0 7px rgba(34,209,139,0)}100%{box-shadow:0 0 0 0 rgba(34,209,139,0)}}
+
+  #err{display:none;margin-bottom:18px;padding:15px 17px;border-radius:13px;
+    background:linear-gradient(180deg,#2b0d14,#1d0a10);
+    border:1px solid #6b1f2e;border-left:4px solid var(--red)}
+  #err.show{display:block}
+  #err b{color:#ff8b9c;display:block;font-size:13.5px;margin-bottom:5px}
+  #err p{color:#d9a8b2;font-size:12.5px;line-height:1.55}
+
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .kpi{background:linear-gradient(170deg,var(--card2),var(--card));
+    border:1px solid var(--line);border-radius:15px;padding:15px 16px;position:relative;overflow:hidden}
+  .kpi::after{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--line2);opacity:.7}
+  .kpi.hero::after{background:linear-gradient(90deg,var(--green),var(--cyan))}
+  .kpi .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:1.1px;color:var(--dim2);font-weight:700;margin-bottom:9px}
+  .kpi .val{font-family:var(--mono);font-size:25px;font-weight:700;letter-spacing:-1px;line-height:1.1}
+  .kpi .sub{font-size:11.5px;color:var(--dim);margin-top:6px;font-family:var(--mono)}
+  .up{color:var(--green)} .down{color:var(--red)} .flat{color:var(--dim)}
+  .kpi.hero .val{font-size:29px}
+
+  .card{background:linear-gradient(175deg,var(--card2),var(--card));
+    border:1px solid var(--line);border-radius:16px;padding:17px 18px;margin-bottom:16px}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--dim);
+    font-weight:750;margin-bottom:14px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .card h2 .n{color:var(--dim2);font-family:var(--mono);font-size:11px;letter-spacing:0;text-transform:none;font-weight:600}
+  .card h2 .sp{margin-left:auto}
+
+  /* ---------- LIVE NOW ---------- */
+  #liveCard{border-color:#1c6b4f;box-shadow:0 0 0 1px rgba(34,209,139,.12),0 18px 50px -30px rgba(34,209,139,.5)}
+  #liveCard h2{color:var(--green)}
+  .live-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:13px}
+  .lv-card{background:#0a1220;border:1px solid var(--line2);border-radius:14px;overflow:hidden}
+  .lv-top{padding:13px 14px 11px;border-bottom:1px solid var(--line)}
+  .lv-league{font-size:9.5px;text-transform:uppercase;letter-spacing:1px;color:var(--dim2);font-weight:800;margin-bottom:8px;display:flex;gap:7px;align-items:center}
+  .lv-clock{color:var(--amber);font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:0;
+    background:#2a1f06;border:1px solid #5c4410;padding:2px 7px;border-radius:5px;text-transform:none}
+  .lv-score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+  .lv-team{font-size:12.5px;font-weight:650;line-height:1.3}
+  .lv-team.away{text-align:right}
+  .lv-num{font-family:var(--mono);font-size:26px;font-weight:800;letter-spacing:-1.5px;white-space:nowrap}
+  .lv-num .sep{color:var(--dim2);font-size:18px;margin:0 3px}
+  .lv-bet{padding:11px 14px;background:#0d1626;border-bottom:1px solid var(--line)}
+  .lv-bet-row{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;margin-bottom:5px}
+  .lv-bet-row:last-child{margin-bottom:0}
+  .lv-bet-row span:first-child{color:var(--dim2)}
+  .lv-bet-row b{font-family:var(--mono);font-weight:700}
+  .lv-verdict{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+    padding:3px 8px;border-radius:5px;margin-top:7px}
+  .lv-verdict.win{color:var(--green);background:#07231a;border:1px solid #14503a}
+  .lv-verdict.lose{color:var(--red);background:#2a0b12;border:1px solid #5a1f2a}
+  .lv-verdict.mid{color:var(--amber);background:#2a1f06;border:1px solid #5c4410}
+  .lv-stream{padding:10px 14px 12px;max-height:190px;overflow-y:auto;
+    scrollbar-width:none;-ms-overflow-style:none}
+  /* Barra nascosta, scorrimento intatto: lasciarla visibile costringeva il
+     contenuto a rientrare di 7px e creava una striscia chiara staccata dal
+     bordo, che a colpo d'occhio sembrava un buco nella card. Su una card
+     compatta la barra non aggiunge informazione: si scorre comunque. */
+  .lv-stream::-webkit-scrollbar{width:0;height:0;display:none}
+  .lv-stream-h{font-size:9.5px;text-transform:uppercase;letter-spacing:1px;color:var(--dim2);
+    font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+  .lv-stream-h .rec{width:6px;height:6px;border-radius:50%;background:var(--red);animation:pulse 1.6s infinite}
+  .play{display:flex;gap:9px;padding:5px 0;border-bottom:1px solid #131c2b;font-size:11.5px;line-height:1.45}
+  .play:last-child{border-bottom:none}
+  .play .t{font-family:var(--mono);font-size:10px;color:var(--dim2);flex:0 0 34px;padding-top:1px}
+  .play .x{color:#c3cfe4}
+  .play.scoring .x{color:var(--green);font-weight:650}
+  .lv-empty{color:var(--dim2);font-size:12px;text-align:center;padding:22px 0}
+
+  #chart{width:100%;height:190px;display:block}
+  .chart-empty{color:var(--dim2);font-size:12.5px;text-align:center;padding:52px 0}
+
+  .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px}
+  .chip{font-size:11.5px;font-weight:650;padding:6px 12px;border-radius:999px;cursor:pointer;
+    background:#0e1626;border:1px solid var(--line);color:var(--dim);transition:.15s;user-select:none}
+  .chip:hover{border-color:var(--line2);color:var(--txt)}
+  .chip.on{background:#0d2b22;border-color:#1c6b4f;color:var(--green)}
+
+  .tw{overflow-x:auto;margin:0 -4px;padding:0 4px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:720px}
+  th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.9px;color:var(--dim2);
+    font-weight:750;padding:0 10px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th.r,td.r{text-align:right}
+  td{padding:10px;border-bottom:1px solid #16202f;vertical-align:middle}
+  tbody tr:hover{background:#0f1828}
+  tbody tr:last-child td{border-bottom:none}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .match{font-weight:600;line-height:1.3;min-width:190px;max-width:280px}
+  .match .nm{display:block;overflow-wrap:anywhere}
+  .match small{display:block;color:var(--dim2);font-weight:500;font-size:10.5px;margin-top:2px;overflow-wrap:anywhere}
+  .tag{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;
+    padding:3px 7px;border-radius:5px;border:1px solid;white-space:nowrap}
+  .t-soccer{color:#7dd3fc;border-color:#1e4a63;background:#0a2230}
+  .t-basketball{color:#fbbf24;border-color:#5c4410;background:#2a1f06}
+  .t-volleyball{color:#c4b5fd;border-color:#3f3170;background:#1a1430}
+  .st{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;padding:3px 8px;border-radius:5px;white-space:nowrap}
+  .st-live{color:#ffd479;background:#2a1f06;border:1px solid #5c4410}
+  .st-soon{color:var(--cyan);background:#08202e;border:1px solid #14425c}
+  .st-wait{color:var(--dim);background:#131c2b;border:1px solid var(--line)}
+  .st-won{color:var(--green);background:#07231a;border:1px solid #14503a}
+  .st-lost{color:var(--red);background:#2a0b12;border:1px solid #5a1f2a}
+  .empty{color:var(--dim2);font-size:12.5px;text-align:center;padding:26px 0}
+  .lv{display:block;font-family:var(--mono);font-size:11px;margin-top:5px;color:var(--dim)}
+  .lv b{color:var(--txt);font-size:12px}
+  .lv.win{color:var(--green)} .lv.lose{color:var(--red)}
+
+  footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);color:var(--dim2);font-size:11px;line-height:1.7}
+  footer b{color:var(--dim)}
+  .stale-note{display:none;margin-bottom:14px;padding:10px 14px;border-radius:10px;
+    background:#2a1f06;border:1px solid #5c4410;color:#ffd479;font-size:12px;font-weight:600}
+  .stale-note.show{display:block}
+
+  /* ---------- LOGIN ---------- */
+  #gate{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;
+    background:radial-gradient(900px 520px at 50% -10%,#12233d 0%,transparent 62%),#080b12}
+  #gate.hide{display:none}
+  .gate-box{width:100%;max-width:410px;background:linear-gradient(175deg,var(--card2),var(--card));
+    border:1px solid var(--line);border-radius:18px;padding:26px 24px;
+    box-shadow:0 30px 80px -30px rgba(0,0,0,.9)}
+  .gate-logo{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-size:23px;
+    background:linear-gradient(145deg,#22d18b,#0ea5e9 60%,#7c3aed);margin-bottom:16px}
+  .gate-box h2{font-size:19px;font-weight:750;letter-spacing:-.3px;margin-bottom:5px}
+  .gate-box p.gs{color:var(--dim);font-size:12.5px;line-height:1.55;margin-bottom:18px}
+  .fld{margin-bottom:12px}
+  .fld label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.9px;
+    color:var(--dim2);font-weight:750;margin-bottom:6px}
+  .fld input,.fld select{width:100%;background:#0a1220;border:1px solid var(--line2);color:var(--txt);
+    border-radius:9px;padding:10px 12px;font-size:13px;font-family:inherit;outline:none}
+  .fld input:focus,.fld select:focus{border-color:#1c6b4f;box-shadow:0 0 0 3px rgba(34,209,139,.12)}
+  .fld .hint{font-size:10.5px;color:var(--dim2);margin-top:5px;line-height:1.5}
+  .btn{width:100%;border:none;border-radius:10px;padding:11px 14px;font-size:13px;font-weight:750;
+    cursor:pointer;font-family:inherit;letter-spacing:.2px;transition:.15s}
+  .btn-p{background:linear-gradient(135deg,#22d18b,#0ea5e9);color:#04140f}
+  .btn-p:hover{filter:brightness(1.08)}
+  .btn-g{background:#0e1626;border:1px solid var(--line2);color:var(--txt)}
+  .btn-g:hover{border-color:#3a4d6b}
+  .btn-d{background:#2a0b12;border:1px solid #5a1f2a;color:#ff8b9c}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .gate-msg{font-size:12px;margin-top:11px;min-height:16px;line-height:1.5}
+  .gate-msg.err{color:#ff8b9c}
+  .gate-msg.ok{color:var(--green)}
+  .gate-switch{text-align:center;font-size:12px;color:var(--dim);margin-top:14px}
+  .gate-switch a{color:var(--cyan);cursor:pointer;text-decoration:none;font-weight:650}
+  .acct{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--dim);
+    background:#0e1626;border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 12px}
+  .acct b{color:var(--txt);font-weight:650;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acct button{background:#131c2b;border:1px solid var(--line2);color:var(--dim);border-radius:999px;
+    padding:4px 10px;font-size:10.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .acct button:hover{color:var(--red);border-color:#5a1f2a}
+
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  @media(max-width:820px){.duo{grid-template-columns:1fr}}
+  .budget-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+  .budget-big{font-family:var(--mono);font-size:27px;font-weight:750;letter-spacing:-1px}
+  .budget-of{font-size:12px;color:var(--dim)}
+  .pbar{height:9px;background:#0a1220;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:11px 0 8px}
+  .pbar>i{display:block;height:100%;border-radius:99px;transition:width .5s ease}
+  .pbar>i.g{background:linear-gradient(90deg,#22d18b,#0ea5e9)}
+  .pbar>i.a{background:linear-gradient(90deg,#ffb020,#ff7a45)}
+  .pbar>i.r{background:linear-gradient(90deg,#ff5c72,#c026d3)}
+  .budget-meta{display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim);font-family:var(--mono)}
+  .won-row{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+  .won-num{font-family:var(--mono);font-size:34px;font-weight:800;letter-spacing:-1.5px;color:var(--green);line-height:1}
+  .won-lbl{font-size:11px;color:var(--dim);line-height:1.45}
+  .won-lbl b{display:block;color:var(--txt);font-size:12px;font-weight:700}
+  .won-split{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .pill{font-size:10.5px;font-weight:750;padding:3px 9px;border-radius:99px;border:1px solid}
+  .pill.w{color:var(--green);border-color:#14503a;background:#07231a}
+  .pill.l{color:var(--red);border-color:#5a1f2a;background:#2a0b12}
+  .pill.o{color:var(--cyan);border-color:#12455c;background:#06202b}
+
+  .brk-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .brk-state{font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;
+    padding:4px 10px;border-radius:99px;border:1px solid}
+  .brk-state.off{color:var(--dim);border-color:var(--line);background:#0e1626}
+  .brk-state.paper{color:#ffd479;border-color:#5c4410;background:#2a1f06}
+  .brk-state.live{color:var(--green);border-color:#14503a;background:#07231a}
+  .brk-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:760px){.brk-grid{grid-template-columns:1fr}}
+  .brk-grid .full{grid-column:1/-1}
+  .seg{display:flex;gap:6px;background:#0a1220;border:1px solid var(--line);border-radius:10px;padding:4px}
+  .seg button{flex:1;background:transparent;border:none;color:var(--dim);font-family:inherit;
+    font-size:12px;font-weight:700;padding:7px 8px;border-radius:7px;cursor:pointer}
+  .seg button.on{background:#131c2b;color:var(--txt);box-shadow:0 1px 0 #2a3850 inset}
+  .seg button.on.live{background:#2a0b12;color:#ff8b9c}
+  .brk-actions{display:flex;gap:9px;margin-top:14px;flex-wrap:wrap}
+  .brk-actions .btn{width:auto;flex:1;min-width:150px}
+  .brk-note{font-size:11.5px;color:var(--dim);line-height:1.6;margin-top:12px;
+    border-top:1px solid var(--line);padding-top:11px}
+  .brk-note b{color:#ffd479}
+  .brk-note code{font-family:var(--mono);background:#0a1220;border:1px solid var(--line);
+    padding:1px 5px;border-radius:4px;font-size:10.5px;color:#a9b8d4}
+  .brk-msg{font-size:12px;margin-top:10px;line-height:1.5;min-height:15px}
+  .brk-msg.err{color:#ff8b9c} .brk-msg.ok{color:var(--green)} .brk-msg.warn{color:#ffd479}
+  .acct-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:9px;margin-top:12px}
+  .acct-grid div{background:#0e1626;border:1px solid var(--line);border-radius:11px;padding:9px 11px}
+  .acct-grid small{display:block;font-size:9.5px;text-transform:uppercase;letter-spacing:1px;color:var(--dim2);font-weight:750;margin-bottom:4px}
+  .acct-grid b{font-family:var(--mono);font-size:15px}
+
+  /* ---------- DIAGNOSTICA ---------- */
+  .diag-grid{display:flex;flex-direction:column;gap:6px}
+  .diag-row{display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:9px;
+    background:#0e1626;border:1px solid var(--line);font-size:12px}
+  .diag-row .diag-name{flex:0 0 190px;color:var(--dim);font-weight:600}
+  .diag-row .diag-detail{flex:1;font-family:var(--mono);font-size:11.5px;color:var(--dim2);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .diag-row .diag-ms{flex:0 0 62px;text-align:right;font-family:var(--mono);font-size:11px;color:var(--dim2)}
+  .diag-ok{color:var(--green);font-weight:800;font-size:10.5px;letter-spacing:.5px;
+    text-transform:uppercase;flex:0 0 62px}
+  .diag-ko{color:var(--red);font-weight:800;font-size:10.5px;letter-spacing:.5px;
+    text-transform:uppercase;flex:0 0 62px}
+  .diag-warn{color:var(--amber);font-weight:800;font-size:10.5px;letter-spacing:.5px;
+    text-transform:uppercase;flex:0 0 62px}
+  @media(max-width:640px){
+    .diag-row{flex-wrap:wrap}
+    .diag-row .diag-name{flex:1 1 100%}
+    .diag-row .diag-detail{flex:1 1 100%;white-space:normal;font-size:11px}
+  }
+
+  @media(max-width:640px){
+    body{padding:14px 8px 40px}
+    .kpi .val{font-size:21px} .kpi.hero .val{font-size:24px}
+    h1{font-size:18px}
+    .live-grid{grid-template-columns:1fr}
+    /* su un telefono ogni pixel conta: meno padding, più tabella visibile */
+    .card{padding:13px 11px;border-radius:13px;margin-bottom:12px}
+    .card h2{font-size:11px;letter-spacing:.9px;margin-bottom:11px}
+    .tw{margin:0 -3px}
+    .tw table{font-size:11px}
+    .tw th,.tw td{padding:7px 8px}
+    .diag-row{padding:7px 9px}
+  }
+  .tag{color:#9fb0cf;border-color:#2a3a5c;background:#101a2e}
+  .t-football{color:#86efac;border-color:#1f5a3a;background:#0a2216}
+  .t-baseball{color:#fca5a5;border-color:#5c2020;background:#2a0f0f}
+  .t-hockey{color:#a5f3fc;border-color:#1e5560;background:#08242a}
+  .t-tennis{color:#d9f99d;border-color:#4a5c1e;background:#1c2408}
+  .t-mma{color:#fdba74;border-color:#5c3510;background:#2a1806}
+  #brokerCard,#tgCard{display:none}
+  .rk-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:10px}
+  .rk-grid .k{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#6b7c9c;font-weight:700}
+  .rk-grid .v{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;font-weight:700;margin-top:3px}
+  .rk-bar{height:10px;border-radius:6px;background:#141d33;border:1px solid #243357;overflow:hidden;margin-top:12px}
+  .rk-bar>div{height:100%;background:#2ecc8f;transition:width .4s}
+  .rk-bar>div.a{background:#f5b941}.rk-bar>div.r{background:#ff5c6c}
+  .rk-st{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;padding:3px 9px;border-radius:6px}
+  .rk-st.ok{color:#2ecc8f;background:rgba(46,204,143,.12);border:1px solid rgba(46,204,143,.35)}
+  .rk-st.stop{color:#ff5c6c;background:rgba(255,92,108,.12);border:1px solid rgba(255,92,108,.4)}
+  .rk-st.wait{color:#f5b941;background:rgba(245,185,65,.12);border:1px solid rgba(245,185,65,.35)}
+  .watch{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#7dd3fc;text-decoration:none;border:1px solid #1e4a63;border-radius:6px;padding:1px 7px;background:#0a2230}
+  .watch:hover{color:#fff;border-color:#7dd3fc}
+  .rl-t{width:100%;border-collapse:collapse;font-size:12px}
+  .rl-t th{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#6b7c9c;text-align:left;padding:6px 8px}
+  .rl-t td{padding:6px 8px;border-top:1px solid #1a2542}
+  .rl-t td.n,.rl-t th.n{font-family:ui-monospace,Menlo,Consolas,monospace;text-align:right}
+  .rl-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#0d1530;border:1px solid #243357;border-radius:6px;padding:2px 7px;color:#e7edff}
+  .rl-cp{margin-left:6px;font-size:11px;background:#16213f;border:1px solid #2a3a5c;color:#9fb0cf;border-radius:6px;padding:2px 8px;cursor:pointer}
+  .rl-warn{background:rgba(255,92,108,.08);border:1px solid rgba(255,92,108,.4);border-radius:9px;padding:10px 12px;margin:10px 0;font-size:12.5px;line-height:1.6;color:#e7edff}
+  .rl-p{font-size:12.5px;line-height:1.65;color:#9fb0cf}
+  .rl-p a{color:#7dd3fc}
+  @media(max-width:700px){.rk-grid{grid-template-columns:repeat(2,1fr)}}
+
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="gate">
+  <div class="gate-box">
+    <div class="gate-logo">📡</div>
+    <h2 id="gateTitle">Accedi a Sport Radar</h2>
+    <p class="gs" id="gateSub">Il motore gira su GitHub e continua anche a PC spento. Entra con utente e password del tuo repository.</p>
+    <div class="fld" id="fName" style="display:none">
+      <label for="gName">Nome</label>
+      <input id="gName" type="text" autocomplete="name" placeholder="Come ti chiami">
+    </div>
+    <div class="fld">
+      <label for="gEmail">Utente</label>
+      <input id="gEmail" type="text" autocomplete="username" placeholder="il tuo utente">
+    </div>
+    <div class="fld">
+      <label for="gPass">Password</label>
+      <input id="gPass" type="password" autocomplete="current-password" placeholder="la tua password">
+      <div class="hint" id="gPassHint" style="display:none">Minimo 6 caratteri. La password è salvata solo come hash sul server.</div>
+    </div>
+    <button class="btn btn-p" id="gSubmit">Accedi</button>
+    <div class="gate-msg" id="gMsg"></div>
+    <div class="gate-switch" style="display:none">
+      <span id="gSwitchTxt">Non hai un account?</span>
+      <a id="gSwitch">Registrati</a>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">📡</div>
+      <h1>Sport Radar <span>motore su GitHub · aggiornamento ogni 5 minuti</span></h1>
+    </div>
+    <div class="badges">
+      <span class="badge b-cf" id="cfBadge">GitHub</span>
+      <span class="badge b-sim">Simulazione</span>
+      <span class="badge b-live" id="liveBadge"><span class="dot"></span><span id="liveTxt">connessione…</span><span id="nextIn" style="opacity:.7;font-weight:600;text-transform:none"></span></span>
+      <span class="acct" id="acctChip" style="display:none">
+        <b id="acctName">—</b>
+        <button id="acctOut">Esci</button>
+      </span>
+    </div>
+  </header>
+
+  <div id="err"><b>Il server non risponde</b><p id="errMsg"></p></div>
+  <div class="stale-note" id="staleNote"></div>
+
+  <!-- KPI -->
+  <div class="kpis">
+    <div class="kpi hero">
+      <div class="lbl">Capitale</div>
+      <div class="val" id="kEquity">—</div>
+      <div class="sub" id="kEquitySub">capitale + stake in gioco</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">Profitto / perdita</div>
+      <div class="val" id="kPnl">—</div>
+      <div class="sub" id="kPnlSub">—</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">Cassa libera</div>
+      <div class="val" id="kCash">—</div>
+      <div class="sub" id="kCashSub">disponibile per nuove puntate</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">In gioco</div>
+      <div class="val" id="kStake">—</div>
+      <div class="sub" id="kStakeSub">—</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">Aperte</div>
+      <div class="val" id="kOpen">—</div>
+      <div class="sub" id="kOpenSub">—</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">Chiuse</div>
+      <div class="val" id="kClosed">—</div>
+      <div class="sub" id="kClosedSub">—</div>
+    </div>
+  </div>
+
+  <!-- ============ LIVE NOW ============ -->
+  <div class="card" id="riskCard">
+    <h2>Limite di perdita <span class="n" id="riskN"></span></h2>
+    <div id="riskBody"></div>
+  </div>
+
+  <div class="card" id="realCard">
+    <h2>Scommesse reali <span class="brk-state off" id="realState">spente</span></h2>
+    <div id="realBody"></div>
+  </div>
+
+  <div class="card" id="liveCard">
+    <h2>Scommesse attive · partite in corso <span class="n" id="liveN"></span>
+      <span class="sp n" id="liveUpd"></span></h2>
+    <div class="live-grid" id="liveGrid">
+      <div class="lv-empty">in attesa dei dati…</div>
+    </div>
+  </div>
+
+  <!-- BUDGET + VINTE -->
+  <div class="duo">
+    <div class="card">
+      <h2>Budget di oggi <span class="n" id="budgetDay"></span></h2>
+      <div class="budget-top">
+        <span class="budget-big" id="budgetLeft">—</span>
+        <span class="budget-of" id="budgetOf">su 1.000,00 € disponibili</span>
+      </div>
+      <div class="pbar"><i id="budgetBar" class="g" style="width:0%"></i></div>
+      <div class="budget-meta">
+        <span id="budgetSpent">impegnato —</span>
+        <span id="budgetReset">si ricarica a mezzanotte UTC</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Scommesse vinte <span class="n" id="wonN"></span></h2>
+      <div class="won-row">
+        <div class="won-num" id="wonBig">0</div>
+        <div class="won-lbl"><b id="wonRate">—</b>hit rate sulle chiuse</div>
+      </div>
+      <div class="pbar"><i id="wonBar" class="g" style="width:0%"></i></div>
+      <div class="won-split">
+        <span class="pill w" id="pillWon">0 vinte</span>
+        <span class="pill l" id="pillLost">0 perse</span>
+        <span class="pill o" id="pillOpen">0 aperte</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ DIAGNOSTICA ============ -->
+  <div class="card" id="diagCard">
+    <h2>Stato delle connessioni <span class="n" id="diagAt"></span>
+      <button class="btn btn-g" id="diagRun" style="margin-left:auto;width:auto;padding:6px 12px;font-size:11px">Ricontrolla</button></h2>
+    <div class="diag-grid" id="diagGrid">
+      <div class="diag-row"><span class="diag-name">in verifica…</span></div>
+    </div>
+    <div class="brk-note" id="diagNote" style="display:none"></div>
+  </div>
+
+  <!-- ============ BROKER ============ -->
+  <div class="card" id="brokerCard">
+    <h2>Conto broker · operatività reale
+      <span class="brk-state off" id="brkState">non collegato</span></h2>
+
+    <div class="brk-grid">
+      <div>
+        <div class="fld">
+          <label>Modalità</label>
+          <div class="seg" id="brkMode">
+            <button data-m="paper" class="on">Paper (simulato)</button>
+            <button data-m="live">Live (denaro vero)</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="fld">
+          <label for="brkProvider">Broker</label>
+          <select id="brkProvider">
+            <option value="alpaca">Alpaca (paper + live)</option>
+          </select>
+          <div class="hint">Alpaca è un broker di mercati finanziari: ogni puntata diventa un ordine bracket con take profit e stop loss.</div>
+        </div>
+      </div>
+      <div>
+        <div class="fld">
+          <label for="brkKey">Key ID</label>
+          <input id="brkKey" type="text" autocomplete="off" spellcheck="false" placeholder="la tua API Key ID">
+        </div>
+      </div>
+      <div>
+        <div class="fld">
+          <label for="brkSecret">Secret</label>
+          <input id="brkSecret" type="password" autocomplete="off" placeholder="il tuo API Secret">
+        </div>
+      </div>
+      <div class="full">
+        <div class="fld">
+          <label>Rischio per operazione</label>
+          <div class="brk-grid" style="gap:10px">
+            <div>
+              <input id="brkTp" type="number" step="0.5" min="0.5" max="50" value="5" placeholder="5">
+              <div class="hint">Take profit % (chiusura in profitto)</div>
+            </div>
+            <div>
+              <input id="brkSl" type="number" step="0.5" min="0.5" max="50" value="3" placeholder="3">
+              <div class="hint">Stop loss % (limite di perdita)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="brk-actions">
+      <button class="btn btn-p" id="brkConnect">Collega il conto</button>
+      <button class="btn btn-g" id="brkRefresh">Aggiorna conto</button>
+      <button class="btn btn-d" id="brkDisconnect">Scollega</button>
+    </div>
+    <div class="brk-msg" id="brkMsg"></div>
+    <div id="brkAcct"></div>
+
+    <div class="brk-note">
+      Le chiavi sono <b>cifrate sul server</b> (AES-GCM) e non vengono mai restituite al browser:
+      la pagina mostra solo lo stato e le ultime 4 cifre. Il pannello resta <b>non collegato</b>
+      finché non inserisci le tue chiavi. Nessun ordine parte senza il tuo clic.
+    </div>
+  </div>
+
+  <!-- ============ TELEGRAM ============ -->
+  <div class="card" id="tgCard">
+    <h2>Notifiche Telegram
+      <span class="brk-state off" id="tgState">non configurate</span></h2>
+
+    <div class="brk-grid">
+      <div>
+        <div class="fld">
+          <label for="tgToken">Token del bot</label>
+          <input id="tgToken" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AA...">
+          <div class="hint">Lo ottieni da <b>@BotFather</b> con <code>/newbot</code>.</div>
+        </div>
+      </div>
+      <div>
+        <div class="fld">
+          <label for="tgChat">Chat ID</label>
+          <input id="tgChat" type="text" autocomplete="off" spellcheck="false" placeholder="es. 123456789">
+          <div class="hint">Scrivi un messaggio al bot, poi leggi l'id da <code>getUpdates</code>.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="brk-actions">
+      <button class="btn btn-p" id="tgConnect">Salva e prova</button>
+      <button class="btn btn-g" id="tgTest">Invia messaggio di prova</button>
+      <button class="btn btn-d" id="tgDisconnect">Rimuovi</button>
+    </div>
+    <div class="brk-msg" id="tgMsg"></div>
+
+    <div class="brk-note">
+      Quando il motore liquida una scommessa (vinta o persa) arriva qui un messaggio con
+      partita, selezione, quota, stake, esito, profitto o perdita e nuovo saldo.
+      Token e chat id sono <b>cifrati sul server</b> (AES-GCM) e non vengono mai restituiti
+      al browser. Se non configuri nulla, il motore continua a funzionare normalmente.
+    </div>
+  </div>
+
+  <!-- CURVA -->
+  <div class="card">
+    <h2>Curva del capitale <span class="n" id="curveN"></span></h2>
+    <div id="chartBox"><div class="chart-empty">in attesa dei dati…</div></div>
+  </div>
+
+  <!-- APERTE -->
+  <div class="card">
+    <h2>Scommesse aperte <span class="n" id="openN"></span></h2>
+    <div class="chips" id="chips"></div>
+    <div class="tw">
+      <table>
+        <thead><tr>
+          <th>Sport</th><th>Partita</th><th>Selezione</th><th class="r">Quota</th>
+          <th class="r">Stake</th><th class="r">Vincita</th><th class="r">Perdita</th>
+          <th class="r">Edge</th><th>Stato</th>
+        </tr></thead>
+        <tbody id="openBody"><tr><td colspan="9" class="empty">in attesa dei dati…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- CHIUSE -->
+  <div class="card">
+    <h2>Scommesse chiuse · vinte e perse <span class="n" id="closedN"></span></h2>
+    <div class="chips" id="closedChips"></div>
+    <div class="tw">
+      <table>
+        <thead><tr>
+          <th>Sport</th><th>Partita</th><th>Selezione</th><th class="r">Quota</th>
+          <th class="r">Stake</th><th class="r">Esito</th><th class="r">P&amp;L</th>
+        </tr></thead>
+        <tbody id="closedBody"><tr><td colspan="7" class="empty">in attesa dei dati…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="card">
+    <h2>Storico dei cicli <span class="n" id="logN"></span></h2>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Quando</th><th class="r">Ciclo</th><th class="r">Piazzate</th><th class="r">Liquidate</th><th class="r">Capitale</th></tr></thead>
+        <tbody id="logBody"><tr><td colspan="5" class="empty">in attesa dei dati…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    <b>Sport Radar</b> · motore su Cloudflare Workers, stato su D1, aggiornamento ogni 60 secondi.<br>
+    Fonti: ESPN (calcio, basket) e TheSportsDB (pallavolo). Nessun dato inventato: se una fonte non risponde, il campo resta vuoto.<br>
+    <span id="footMeta">—</span><br>
+    Il gioco d'azzardo comporta rischi di perdita. Usa solo somme che puoi permetterti di perdere.
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   Sport Radar — dashboard collegata al Worker
+   ============================================================ */
+var API = "";                       // stesso dominio del Worker
+var REFRESH_MS = 60000;             // stato ogni 60 s
+var LIVE_MS = 20000;                // cronaca live ogni 20 s
+var TOKEN_KEY = "sr_token_v7";
+
+var $ = function(id){ return document.getElementById(id); };
+var state = null;
+var token = localStorage.getItem(TOKEN_KEY) || "";
+var filter = "all";
+var closedFilter = "all";
+var nextAt = 0;
+var liveTimer = null;
+var liveCache = {};
+
+function fmt(n, d){
+  if(n === null || n === undefined || isNaN(n)) return "—";
+  d = (d === undefined) ? 2 : d;
+  return Number(n).toLocaleString("it-IT", {minimumFractionDigits:d, maximumFractionDigits:d});
+}
+function signed(n, d){
+  if(n === null || n === undefined || isNaN(n)) return "—";
+  var s = fmt(Math.abs(n), d);
+  return (n > 0 ? "+" : n < 0 ? "−" : "") + s;
+}
+function cls(n){ return n > 0.0001 ? "up" : n < -0.0001 ? "down" : "flat"; }
+function esc(s){
+  return String(s === null || s === undefined ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function parseKick(k){
+  if(!k) return null;
+  var t = String(k);
+  if(!/[Zz]$/.test(t) && !/[+-]\d{2}:?\d{2}$/.test(t)) t += "Z";
+  var d = new Date(t);
+  return isNaN(d.getTime()) ? null : d;
+}
+function hhmm(iso){
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return "—";
+  return d.toLocaleString("it-IT", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
+}
+function timeAgo(iso){
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return "—";
+  var s = Math.max(0, (Date.now() - d.getTime())/1000);
+  if(s < 60) return "pochi secondi fa";
+  if(s < 3600) return Math.floor(s/60) + " min fa";
+  if(s < 86400) return Math.floor(s/3600) + " h fa";
+  return Math.floor(s/86400) + " g fa";
+}
+
+var SPORT_LABEL = {soccer:"Calcio", basketball:"Basket", volleyball:"Pallavolo", football:"Football USA", baseball:"Baseball", hockey:"Hockey", tennis:"Tennis", mma:"MMA", "australian-football":"Football australiano", americanfootball:"Football USA", icehockey:"Hockey", rugbyunion:"Rugby", rugbyleague:"Rugby league", cricket:"Cricket", boxing:"Boxe", aussierules:"Football australiano", handball:"Pallamano"};
+var MARKET_LABEL = {"1X2":"Esito 1X2", ML:"Vincente", OU:"Over/Under"};
+
+/* ---------------- API ---------------- */
+function api(path, opts){
+  opts = opts || {};
+  var headers = { "Content-Type": "application/json" };
+  if(token) headers.Authorization = "Bearer " + token;
+  return fetch(API + path, {
+    method: opts.method || "GET",
+    headers: headers,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    cache: "no-store"
+  }).then(function(r){
+    return r.text().then(function(t){
+      var j = null;
+      try { j = t ? JSON.parse(t) : {}; } catch(e){ j = { raw: t }; }
+      if(!r.ok) throw new Error((j && j.error) || ("HTTP " + r.status));
+      return j;
+    });
+  });
+}
+
+/* ---------------- LOGIN ---------------- */
+var mode = "login";
+function setMode(m){
+  mode = m;
+  $("gateTitle").textContent = m === "login" ? "Accedi a Sport Radar" : "Crea il tuo account";
+  $("gateSub").textContent = m === "login"
+    ? "Il motore gira su GitHub e continua anche a PC spento. Entra con utente e password del tuo repository."
+    : "La registrazione non serve: l'accesso è quello impostato nei Secret del repository.";
+  $("fName").style.display = m === "login" ? "none" : "block";
+  $("gPassHint").style.display = m === "login" ? "none" : "block";
+  $("gSubmit").textContent = m === "login" ? "Accedi" : "Registrati";
+  $("gSwitchTxt").textContent = m === "login" ? "Non hai un account?" : "Hai già un account?";
+  $("gSwitch").textContent = m === "login" ? "Registrati" : "Accedi";
+  $("gMsg").textContent = "";
+  $("gMsg").className = "gate-msg";
+}
+$("gSwitch").onclick = function(){ setMode(mode === "login" ? "register" : "login"); };
+
+$("gSubmit").onclick = function(){
+  var email = $("gEmail").value.trim();
+  var pass = $("gPass").value;
+  var name = $("gName").value.trim();
+  if(!email || !pass){ $("gMsg").textContent = "Inserisci email e password."; $("gMsg").className = "gate-msg err"; return; }
+  $("gSubmit").disabled = true;
+  $("gMsg").textContent = "Attendo il server…";
+  $("gMsg").className = "gate-msg";
+
+  var path = mode === "login" ? "/api/auth/login" : "/api/auth/register";
+  api(path, { method:"POST", body: { email: email, password: pass, name: name } })
+    .then(function(r){
+      token = r.token;
+      localStorage.setItem(TOKEN_KEY, token);
+      $("gate").classList.add("hide");
+      $("acctChip").style.display = "flex";
+      $("acctName").textContent = r.user.name || r.user.email;
+      load();
+      loadBroker();
+      loadTelegram();
+      runDiag();
+    })
+    .catch(function(e){
+      // Il caso che rendeva la pagina inutilizzabile: aperta come file locale,
+      // o dietro un hosting statico, /api/auth/login non esiste.
+      // Verificato sul campo: il CDN statico risponde **HTTP 405** (non 404)
+      // perché rifiuta il POST. La versione precedente riconosceva solo 404 e
+      // "Failed to fetch", quindi su un hosting statico il modulo restava
+      // murato con "HTTP 405" e nessuna via d'uscita.
+      var m = e.message || "";
+      var nessunServer =
+        /HTTP \d{3}/i.test(m) && !/HTTP 2\d\d/.test(m);   // qualsiasi 3xx/4xx/5xx
+      if(nessunServer || /Failed to fetch|NetworkError|Load failed|non trovata|rotta non trovata/i.test(m)){
+        enterLocalMode(email, name, pass, m);
+        return;
+      }
+      $("gMsg").textContent = m;
+      $("gMsg").className = "gate-msg err";
+    })
+    .then(function(){ $("gSubmit").disabled = false; });
+};
+
+/* Modalità locale: account sul dispositivo, dati di riferimento.
+   Esiste perché un file HTML scaricato non ha un server dietro; senza
+   questo il login era un muro invalicabile e "non si vedeva nulla". */
+function enterLocalMode(email, name, pass, reason){
+  if(mode === "register" && pass.length < 6){
+    $("gMsg").textContent = "La password deve avere almeno 6 caratteri.";
+    $("gMsg").className = "gate-msg err";
+    return;
+  }
+  var KEY = "sr_local_users_v8";
+  var users = {};
+  try { users = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch(e){ users = {}; }
+
+  var rec = users[email];
+  var isNew = !rec;
+  if(isNew && mode === "login" && Object.keys(users).length){
+    $("gMsg").textContent = "Account sconosciuto su questo dispositivo. Registrati, oppure apri la versione con il server.";
+    $("gMsg").className = "gate-msg err";
+    return;
+  }
+  if(isNew){
+    users[email] = { name: name || email.split("@")[0], pass: pass, createdAt: new Date().toISOString() };
+    try { localStorage.setItem(KEY, JSON.stringify(users)); } catch(e){}
+  } else if(rec.pass !== pass){
+    $("gMsg").textContent = "Password non corretta.";
+    $("gMsg").className = "gate-msg err";
+    return;
+  }
+
+  LOCAL_MODE = true;
+  token = "local:" + btoa(unescape(encodeURIComponent(email))).replace(/[^A-Za-z0-9]/g,"");
+  try { localStorage.setItem(TOKEN_KEY, token); } catch(e){}
+
+  $("gate").classList.add("hide");
+  $("acctChip").style.display = "flex";
+  $("acctName").textContent = (rec && rec.name) || name || email.split("@")[0];
+
+  // badge: si vede a colpo d'occhio che i dati sono locali, non sul server
+  var badge = $("cfBadge");
+  badge.textContent = "Solo locale";
+  badge.style.color = "#ffd479";
+  badge.style.borderColor = "#5c4410";
+  badge.style.background = "#2a1f06";
+
+  var errBox = $("err");
+  errBox.classList.add("show");
+  $("errMsg").innerHTML =
+    "Stai usando la modalità locale: questo file non ha un server dietro (" +
+    esc(reason) + "). Le scommesse vengono calcolate nel browser sui dati ESPN, " +
+    "ma non c'è nessun motore che lavora a PC spento, nessun account sul server e " +
+    "nessuna notifica Telegram. Per la versione completa serve il Worker deployato.";
+
+  loadLocalState();
+  runDiag();
+}
+
+$("acctOut").onclick = function(){
+  api("/api/auth/logout", { method:"POST" }).catch(function(){});
+  token = "";
+  localStorage.removeItem(TOKEN_KEY);
+  $("gate").classList.remove("hide");
+  $("acctChip").style.display = "none";
+  setMode("login");
+};
+
+/* ---------------- MODALITÀ LOCALE (nessun server) ----------------
+   Quando il file è aperto da disco o il Worker non è deployato, la pagina
+   calcola tutto nel browser sui dati pubblici ESPN. Il modello è lo stesso
+   del Worker (Poisson/Elo, edge sulle quote) ma semplificato: serve a far
+   vedere e usare la dashboard, non a sostituire il motore che gira h24. */
+
+var LOCAL_MODE = false;
+var LOCAL_KEY = "sr_local_state_v8";
+
+var LOCAL_LEAGUES = [
+  { path:"soccer/ita.1", name:"Serie A", sport:"soccer" },
+  { path:"soccer/eng.1", name:"Premier League", sport:"soccer" },
+  { path:"soccer/esp.1", name:"LaLiga", sport:"soccer" },
+  { path:"soccer/ger.1", name:"Bundesliga", sport:"soccer" },
+  { path:"soccer/fra.1", name:"Ligue 1", sport:"soccer" },
+  { path:"soccer/ned.1", name:"Eredivisie", sport:"soccer" },
+  { path:"soccer/por.1", name:"Primeira Liga", sport:"soccer" },
+  { path:"soccer/usa.1", name:"MLS", sport:"soccer" },
+  { path:"soccer/bra.1", name:"Brasileirao", sport:"soccer" },
+  { path:"basketball/nba", name:"NBA", sport:"basketball" },
+  { path:"basketball/wnba", name:"WNBA", sport:"basketball" },
+  { path:"basketball/euroleague", name:"EuroLeague", sport:"basketball" }
+];
+
+function localLoad(){
+  try {
+    var raw = localStorage.getItem(LOCAL_KEY);
+    if(raw) return JSON.parse(raw);
+  } catch(e){}
+  return null;
+}
+
+function localSave(s){
+  try { localStorage.setItem(LOCAL_KEY, JSON.stringify(s)); } catch(e){}
+}
+
+function localBlank(){
+  return {
+    version: 8,
+    mode: "LOCAL-SIM",
+    created: new Date().toISOString(),
+    cycle: 0,
+    last_cycle_at: null,
+    last_tick_at: null,
+    daily_budget: 1000,
+    budget_day: new Date().toISOString().slice(0,10),
+    bankroll_start: 1000,
+    bankroll: 1000,
+    open: [],
+    closed: [],
+    curve: [{ t: new Date().toISOString(), equity: 1000 }],
+    live: {},
+    log: [],
+    sources: {}
+  };
+}
+
+function americanToDec(a){
+  if(a === null || a === undefined || a === "") return null;
+  var n = Number(String(a).replace("+",""));
+  if(!isFinite(n) || n === 0) return null;
+  return n > 0 ? 1 + n/100 : 1 + 100/Math.abs(n);
+}
+
+function oddsOf(oddsArr){
+  if(!Array.isArray(oddsArr) || !oddsArr.length) return null;
+  var o = oddsArr[0]; if(!o) return null;
+
+  // Forma reale delle quote ESPN (verificata su scoreboard live):
+  //   odds[0].moneyline.{home,away,draw}.{open|close}.odds  = "+115" / "-115"
+  // La versione precedente cercava solo `current.odds` / `homeTeamOdds`, che
+  // non esistono in questa risposta: risultato, 0 quote lette e 0 puntate.
+  function side(node){
+    if(node == null) return null;
+    if(typeof node === "number" || typeof node === "string") return americanToDec(node);
+    if(typeof node !== "object") return null;
+    // preferisci la chiusura (l'ultimo prezzo), poi l'apertura
+    var order = ["close", "open", "current"];
+    for(var i=0;i<order.length;i++){
+      var v = node[order[i]];
+      if(v && typeof v === "object" && v.odds != null){
+        var d = americanToDec(v.odds); if(d) return d;
+      }
+    }
+    if(node.odds != null) return americanToDec(node.odds);
+    if(node.moneyLine != null) return americanToDec(node.moneyLine);
+    return null;
+  }
+
+  function fromMoneyline(ml){
+    if(!ml) return null;
+    return { home: side(ml.home), away: side(ml.away), draw: side(ml.draw) };
+  }
+
+  // 1) moneyline annidato dentro odds[0]
+  var m = fromMoneyline(o.moneyline);
+  if(m && (m.home || m.away)) return m;
+
+  // 2) campi piatti (basket: homeTeamOdds / awayTeamOdds non esistono su ESPN,
+  //    ma alcuni provider espongono `home`/`away` direttamente)
+  var flat = { home: side(o.home), away: side(o.away), draw: side(o.draw) };
+  if(flat.home || flat.away) return flat;
+
+  // 3) varianti usate da altri provider
+  var alt = {
+    home: side(o.homeTeamOdds) || side(o.homeOdds),
+    away: side(o.awayTeamOdds) || side(o.awayOdds),
+    draw: side(o.drawOdds)
+  };
+  if(alt.home || alt.away) return alt;
+
+  // 4) qualche volta la quota è un numero piano
+  if(typeof o === "number" || typeof o === "string") return { home: americanToDec(o), away: null, draw: null };
+
+  return null;
+}
+
+/* Ciclo locale: scarica le partite di oggi, stima le probabilità dal modello
+   forma+record, cerca edge contro le quote, piazza e liquida le puntate. */
+
+/* Probabilità da una forma INDIPENDENTE dalle quote.
+   Partire dalle quote e confrontarle con sé stesse non produce mai edge:
+   la versione precedente scontava il margine e confrontava il risultato
+   con l'implicita di partenza, quindi 0 puntate per costruzione.
+   Qui si usano i dati che ESPN espone accanto alle quote: la forma delle
+   ultime 5 gare (form, tipo "WWLWW") e il record stagionale. */
+function formScore(form){
+  if(!form || typeof form !== "string") return 0.5;
+  var pts = 0, n = 0;
+  for(var i=0;i<form.length;i++){
+    var ch = form.charAt(i).toUpperCase();
+    if(ch === "W"){ pts += 1; n++; }
+    else if(ch === "D"){ pts += 0.5; n++; }
+    else if(ch === "L"){ pts += 0; n++; }
+  }
+  return n ? pts/n : 0.5;
+}
+
+function recordScore(summary){
+  // "8-2-2" -> punti per partita (vittoria 3, pari 1)
+  if(!summary) return 0.5;
+  var m = String(summary).match(/^(\d+)-(\d+)-(\d+)$/);
+  if(!m) return 0.5;
+  var w = +m[1], d = +m[2], l = +m[3];
+  var g = w + d + l;
+  if(!g) return 0.5;
+  return (w*3 + d) / (g*3);
+}
+
+function teamStrength(comp){
+  var f = formScore(comp && comp.form);
+  var r = 0.5;
+  var recs = (comp && comp.records) || [];
+  for(var i=0;i<recs.length;i++){
+    if(recs[i] && recs[i].type === "total"){ r = recordScore(recs[i].summary); break; }
+  }
+  // 60% forma recente, 40% stagione: la forma pesa di più ma non da sola
+  return 0.6*f + 0.4*r;
+}
+
+/* Converte forza in probabilità con un vantaggio di casa.
+   HOME_ADV è in punti di forza: 0.10 = il fattore campo vale il 10%. */
+var HOME_ADV = 0.10;
+
+function modelProbs(compHome, compAway){
+  var sh = teamStrength(compHome);
+  var sa = teamStrength(compAway);
+  var diff = (sh + HOME_ADV) - sa;              // [-1.1, 1.1] circa
+  // logistica: diff 0 -> 50/50, diff 0.5 -> ~62%
+  var ph = 1 / (1 + Math.exp(-4.2 * diff));
+  // in calcio c'è il pareggio: si toglie una quota e si ripartisce
+  var pDraw = 0.24 * (1 - Math.min(1, Math.abs(diff) * 1.6));
+  var rest = 1 - pDraw;
+  return { home: rest * ph, away: rest * (1 - ph), draw: pDraw,
+           strengthHome: sh, strengthAway: sa };
+}
+
+function localCycle(){
+  var s = localLoad() || localBlank();
+  var today = new Date().toISOString().slice(0,10);
+
+  // rotazione del budget giornaliero
+  if(s.budget_day !== today){
+    s.budget_day = today;
+    s.bankroll = 1000;
+    s.bankroll_start = 1000;
+    s.daily_budget = 1000;
+  }
+
+  var jobs = LOCAL_LEAGUES.map(function(lg){
+    var ymd = today.replace(/-/g,"");
+    return fetch(ESPN_DIRECT[0] + "/" + lg.path + "/scoreboard?dates=" + ymd, { cache:"no-store" })
+      .then(function(r){ return r.ok ? r.json() : { events: [] }; })
+      .then(function(j){ return { lg: lg, events: j.events || [] }; })
+      .catch(function(){ return { lg: lg, events: [], error: true }; });
+  });
+
+  return Promise.all(jobs).then(function(all){
+    var results = {}, fixtures = [], errors = [];
+
+    all.forEach(function(blk){
+      if(blk.error){ errors.push(blk.lg.path); return; }
+      blk.events.forEach(function(e){
+        var c = (e.competitions || [])[0]; if(!c) return;
+        var comps = c.competitors || [];
+        var home = null, away = null;
+        comps.forEach(function(x){
+          if(x.homeAway === "home") home = x;
+          if(x.homeAway === "away") away = x;
+        });
+        if(!home || !away) return;
+        var stt = (c.status || {}).type || {};
+        var hs = home.score != null ? Number(home.score) : null;
+        var as = away.score != null ? Number(away.score) : null;
+
+        if(stt.completed && hs != null && as != null) results[String(e.id)] = [hs, as];
+
+        // solo partite non ancora iniziate: quelle su cui si può puntare
+        if(stt.state === "pre"){
+          fixtures.push({
+            id: String(e.id),
+            sport: blk.lg.sport,
+            league: blk.lg.path,
+            leagueName: blk.lg.name,
+            date: e.date,
+            home: (home.team || {}).displayName || "?",
+            away: (away.team || {}).displayName || "?",
+            homeForm: home.form || null,
+            awayForm: away.form || null,
+            homeRec: (home.records || []),
+            awayRec: (away.records || []),
+            odds: oddsOf(c.odds)
+          });
+        }
+      });
+    });
+
+    // 1) liquida quelle chiuse
+    var still = [], closedNow = [];
+    s.open.forEach(function(b){
+      var res = results[b.eventId];
+      if(!res){ still.push(b); return; }
+      var h = res[0], a = res[1], won = null;
+      if(b.market === "1X2" || b.market === "ML"){
+        won = b.selection === "home" ? h > a : b.selection === "away" ? h < a : h === a;
+      }
+      if(won === null){ still.push(b); return; }
+      var payout = won ? Math.round(b.stake * b.odds * 100)/100 : 0;
+      b.status = won ? "won" : "lost";
+      b.settledAt = new Date().toISOString();
+      b.result = { hs: h, as: a };
+      b.payout = payout;
+      b.profit = Math.round((payout - b.stake) * 100)/100;
+      s.bankroll = Math.round((s.bankroll + payout) * 100)/100;
+      closedNow.push(b);
+    });
+    if(closedNow.length){
+      s.open = still;
+      s.closed = closedNow.concat(s.closed);
+    }
+
+    // 2) piazza nuove puntate: solo dove la quota offre valore
+    var openIds = {};
+    s.open.forEach(function(b){ openIds[b.eventId] = 1; });
+    var stakeSum = s.open.reduce(function(x,b){ return x + b.stake; }, 0);
+    var placed = 0;
+
+    fixtures.forEach(function(fx){
+      if(placed >= 12) return;
+      if(openIds[fx.id]) return;
+      if(!fx.odds || !fx.odds.home || !fx.odds.away) return;
+      if(s.bankroll < 10) return;
+
+      // probabilità dal MODELLO (forma + record + casa), non dalle quote:
+      // confrontare la quota con sé stessa non trova mai valore
+      var mp = modelProbs(
+        { form: fx.homeForm, records: fx.homeRec },
+        { form: fx.awayForm, records: fx.awayRec }
+      );
+
+      // margine del book, tolto dalle probabilità implicite
+      var ih = 1/fx.odds.home, ia = 1/fx.odds.away;
+      var idr = fx.odds.draw ? 1/fx.odds.draw : 0;
+      var over = ih + ia + idr || 1;
+      var fh = ih/over, fa = ia/over;
+
+      // serve un edge minimo, altrimenti si punta sul rumore
+      var MIN_EDGE = 0.04;
+      var cands = [
+        { sel:"home", p: mp.home, odd: fx.odds.home, implied: fh, label: fx.home },
+        { sel:"away", p: mp.away, odd: fx.odds.away, implied: fa, label: fx.away }
+      ];
+      if(fx.odds.draw && fx.sport === "soccer"){
+        cands.push({ sel:"draw", p: mp.draw, odd: fx.odds.draw, implied: idr/over, label:"Pareggio" });
+      }
+
+      var best = null;
+      cands.forEach(function(c){
+        if(!c.odd || c.odd < 1.2) return;
+        var edge = c.p - (1/c.odd);
+        if(edge > (best ? best.edge : MIN_EDGE - 1e-9)) best = { c: c, edge: edge };
+      });
+      if(!best || best.edge < MIN_EDGE) return;
+
+      var stake = Math.round(Math.min(s.bankroll * 0.02, 25) * 100)/100;
+      if(stake < 1) return;
+
+      s.open.push({
+        id: "L" + Date.now() + placed,
+        cycle: s.cycle + 1,
+        sport: fx.sport,
+        league: fx.league,
+        leagueName: fx.leagueName,
+        eventId: fx.id,
+        home: fx.home, away: fx.away,
+        kickoff: fx.date,
+        market: "ML",
+        selection: best.c.sel,
+        sel_label: best.c.label,
+        odds: best.c.odd,
+        model_p: Math.round(best.c.p*10000)/10000,
+        implied_p: Math.round((1/best.c.odd)*10000)/10000,
+        edge: Math.round(best.edge*10000)/10000,
+        form_home: fx.homeForm, form_away: fx.awayForm,
+        stake: stake,
+        potential: Math.round(stake*best.c.odd*100)/100,
+        status: "open",
+        placedAt: new Date().toISOString()
+      });
+      s.bankroll = Math.round((s.bankroll - stake)*100)/100;
+      openIds[fx.id] = 1;
+      placed++;
+    });
+
+    s.cycle++;
+    s.last_cycle_at = new Date().toISOString();
+    s.last_tick_at = s.last_cycle_at;
+    var stakeOpen = s.open.reduce(function(x,b){ return x + b.stake; }, 0);
+    s.curve.push({ t: s.last_cycle_at, equity: Math.round((s.bankroll + stakeOpen)*100)/100 });
+    if(s.curve.length > 400) s.curve = s.curve.slice(-400);
+    s.log.unshift({ t: s.last_cycle_at, cycle: s.cycle, placed: placed, closed: closedNow.length,
+      equity: Math.round((s.bankroll + stakeOpen)*100)/100 });
+    s.log = s.log.slice(0, 40);
+    s.sources = { leagues: LOCAL_LEAGUES.length, fixtures: fixtures.length,
+      errors: errors.slice(0,6), elapsed_s: 0 };
+
+    localSave(s);
+    return s;
+  });
+}
+
+function localStats(s){
+  var won = s.closed.filter(function(c){ return c.status === "won"; }).length;
+  var lost = s.closed.filter(function(c){ return c.status === "lost"; }).length;
+  var stakeOpen = s.open.reduce(function(a,b){ return a + b.stake; }, 0);
+  var equity = Math.round((s.bankroll + stakeOpen)*100)/100;
+  return {
+    won: won, lost: lost, open: s.open.length,
+    equity: equity, cash: s.bankroll,
+    openStake: Math.round(stakeOpen*100)/100,
+    pnl: Math.round((equity - s.bankroll_start)*100)/100,
+    pnlPct: s.bankroll_start ? Math.round(((equity - s.bankroll_start)/s.bankroll_start)*10000)/100 : 0
+  };
+}
+
+function loadLocalState(){
+  var s = localLoad();
+  if(!s){ s = localBlank(); localSave(s); }
+
+  // Il badge diceva "CONNESSIONE…" per sempre in modalità locale: nessuno
+  // aggiornava lo stato dell'indicatore (render() non lo tocca). Ora riflette
+  // la verità: si sta lavorando senza server.
+  var lb = $("liveBadge");
+  if(lb) lb.classList.remove("off");
+  var lt = $("liveTxt");
+  if(lt) lt.textContent = "locale \u00b7 " +
+    new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+
+  render(s);
+
+  // tick live anche in locale: punteggi delle partite in corso
+  localCycle().then(function(fresh){
+    render(fresh);
+    loadLiveStreams();
+  }).catch(function(e){
+    $("footMeta").textContent = "modalità locale \u00b7 aggiornamento non riuscito: " + (e.message || e);
+  });
+
+  // ogni 60 secondi rifà il ciclo, così la pagina resta viva anche da file
+  if(window.__localTimer) clearInterval(window.__localTimer);
+  window.__localTimer = setInterval(function(){
+    if(!LOCAL_MODE) return;
+    localCycle().then(function(fresh){ if(LOCAL_MODE) render(fresh); }).catch(function(){});
+  }, 60000);
+}
+
+/* ---------------- RENDER ---------------- */
+function render(s){
+  state = s;
+  var open = Array.isArray(s.open) ? s.open : [];
+  var closed = Array.isArray(s.closed) ? s.closed : [];
+  var curve = Array.isArray(s.curve) ? s.curve : [];
+  var log = Array.isArray(s.log) ? s.log : [];
+  // il Worker manda `stats`; in locale lo stato non lo contiene, va calcolato
+  var st = s.stats || (LOCAL_MODE ? localStats(s) : {});
+
+  var start = Number(s.bankroll_start) || 0;
+  var cash = Number(s.bankroll) || 0;
+  var stakeSum = open.reduce(function(a,o){ return a + (Number(o.stake)||0); }, 0);
+  var equity = cash + stakeSum;
+  var pnl = equity - start;
+  var pct = start ? (pnl / start * 100) : 0;
+
+  $("kEquity").textContent = fmt(equity);
+  $("kEquitySub").textContent = "iniziale " + fmt(start,0) + " · cassa " + fmt(cash);
+
+  var pe = $("kPnl");
+  pe.textContent = signed(pnl) + "  (" + signed(pct) + "%)";
+  pe.className = "val " + cls(pnl);
+  $("kPnlSub").textContent = "su " + fmt(start,0) + " di capitale simulato";
+
+  $("kCash").textContent = fmt(cash);
+  $("kStake").textContent = fmt(stakeSum);
+  $("kStakeSub").textContent = open.length + " puntate aperte";
+  $("kOpen").textContent = open.length;
+  $("kOpenSub").textContent = "in attesa di esito";
+  $("kClosed").textContent = closed.length;
+  $("kClosedSub").textContent = (st.won||0) + " vinte · " + (st.lost||0) + " perse";
+
+  // budget
+  var budget = Number(s.daily_budget) || 1000;
+  var left = Math.max(0, budget - stakeSum);
+  $("budgetDay").textContent = s.budget_day || "";
+  $("budgetLeft").textContent = fmt(left) + " €";
+  $("budgetOf").textContent = "su " + fmt(budget,0) + " € disponibili";
+  var usedPct = budget ? Math.min(100, (stakeSum / budget) * 100) : 0;
+  var bar = $("budgetBar");
+  bar.style.width = usedPct + "%";
+  bar.className = usedPct >= 90 ? "r" : usedPct >= 60 ? "a" : "g";
+  $("budgetSpent").textContent = "impegnato " + fmt(stakeSum) + " €";
+
+  // vinte
+  var won = closed.filter(function(c){ return c.status === "won"; }).length;
+  var lost = closed.filter(function(c){ return c.status === "lost"; }).length;
+  var rate = closed.length ? (won / closed.length * 100) : 0;
+  $("wonBig").textContent = won;
+  $("wonRate").textContent = fmt(rate,1) + "% ";
+  $("wonBar").style.width = rate + "%";
+  $("pillWon").textContent = won + " vinte";
+  $("pillLost").textContent = lost + " perse";
+  $("pillOpen").textContent = open.length + " aperte";
+  $("wonN").textContent = closed.length + " chiuse";
+
+  renderChips(open);
+  renderOpen(open);
+  renderClosedChips(closed);
+  renderClosed(closed);
+  renderCurve(curve);
+  renderLog(log);
+  renderLiveNow(open);
+
+  $("curveN").textContent = curve.length + " punti";
+  $("logN").textContent = log.length + " cicli";
+  $("footMeta").textContent = "ultimo ciclo " + (s.last_cycle_at ? timeAgo(s.last_cycle_at) : "—") +
+    " · ultimo tick " + (s.last_tick_at ? timeAgo(s.last_tick_at) : "—") +
+    " · ciclo #" + (s.cycle || 0);
+
+  // avviso se il motore è fermo
+  var ref = s.last_tick_at || s.last_cycle_at;
+  if(ref && !LOCAL_MODE){
+    var age = (Date.now() - new Date(ref).getTime()) / 1000;
+    if(age > 300){
+      $("staleNote").classList.add("show");
+      $("staleNote").textContent = "⚠ Il motore non aggiorna da " + timeAgo(ref) +
+        ": i valori sono quelli dell'ultimo aggiornamento.";
+    } else {
+      $("staleNote").classList.remove("show");
+    }
+  } else {
+    $("staleNote").classList.remove("show");
+  }
+}
+
+function renderChips(open){
+  var counts = { all: open.length };
+  var defs = [["all","Tutte"]];
+  open.forEach(function(o){
+    if(counts[o.sport] === undefined){ counts[o.sport] = 0; defs.push([o.sport, SPORT_LABEL[o.sport] || o.sport]); }
+    counts[o.sport]++;
+  });
+  var html = defs.map(function(d){
+    return '<span class="chip' + (filter === d[0] ? " on" : "") + '" data-f="' + d[0] + '">' +
+      d[1] + " · " + counts[d[0]] + "</span>";
+  }).join("");
+  var box = $("chips");
+  box.innerHTML = html;
+  Array.prototype.forEach.call(box.querySelectorAll(".chip"), function(el){
+    el.onclick = function(){ filter = el.getAttribute("data-f"); renderChips(open); renderOpen(open); };
+  });
+}
+
+function liveOf(id){
+  if(!state) return null;
+  var lv = (state.live || {})[String(id)];
+  if(lv) return lv;
+  // In modalità locale (e come ripiego quando il Worker non aggiorna) il
+  // punteggio arriva dalla cronaca già scaricata: senza questo la card
+  // mostrava "–" anche con la partita in corso.
+  var st = liveCache[String(id)];
+  if(st && st.home && st.away){
+    return {
+      state: st.state || "in",
+      hs: st.home.score != null ? st.home.score : undefined,
+      as: st.away.score != null ? st.away.score : undefined,
+      detail: st.detail || "",
+      clock: st.clock || "",
+      period: null
+    };
+  }
+  return null;
+}
+
+function liveJudge(o, lv){
+  var h = Number(lv.hs), a = Number(lv.as);
+  if(isNaN(h) || isNaN(a)) return {w:null, txt:""};
+  var m = o.market, s = o.selection, fin = lv.state === "post";
+  if(m === "1X2" || m === "ML"){
+    var w = s === "home" ? h > a : s === "away" ? h < a : s === "draw" ? h === a : null;
+    if(w === null) return {w:null, txt:""};
+    return {w:w, txt: fin ? (w ? " · vinta" : " · persa") : (w ? " · ora vincente" : " · ora perdente")};
+  }
+  if(m === "OU"){
+    var line = Number(o.line), tot = h + a;
+    if(s === "over" && tot > line) return {w:true, txt:" · over raggiunto"};
+    if(s === "under" && tot > line) return {w:false, txt:" · under superato"};
+    if(fin) return {w: s === "under", txt: s === "under" ? " · vinta" : " · persa"};
+    return {w:null, txt:" · totale " + fmt(tot,0) + " / linea " + fmt(line,1)};
+  }
+  return {w:null, txt:""};
+}
+
+function renderOpen(open){
+  var rows = open.filter(function(o){ return filter === "all" || o.sport === filter; });
+  var body = $("openBody");
+  $("openN").textContent = open.length + " aperte";
+  if(!rows.length){
+    body.innerHTML = '<tr><td colspan="9" class="empty">nessuna scommessa aperta' +
+      (filter !== "all" ? " per questo sport" : "") + "</td></tr>";
+    return;
+  }
+  var now = Date.now();
+  body.innerHTML = rows.map(function(o){
+    var stake = Number(o.stake) || 0;
+    var pot = Number(o.potential) || 0;
+    var win = pot - stake;
+    var k = parseKick(o.kickoff);
+    var st, stc;
+    if(k && now >= k.getTime()){
+      if(now - k.getTime() < 3.5*3600*1000){ st = "in corso"; stc = "st-live"; }
+      else { st = "in attesa"; stc = "st-wait"; }
+    } else if(k && k.getTime() - now < 2*3600*1000){ st = "a breve"; stc = "st-soon"; }
+    else { st = "in programma"; stc = "st-wait"; }
+
+    var lv = liveOf(o.eventId), liveHtml = "";
+    if(lv && (lv.state === "in" || lv.state === "post")){
+      var jg = liveJudge(o, lv), done = lv.state === "post";
+      st = done ? "finita" : "in corso"; stc = done ? "st-wait" : "st-live";
+      liveHtml = '<span class="lv' + (jg.w === null ? "" : jg.w ? " win" : " lose") + '"><b>' +
+        esc(lv.hs) + "–" + esc(lv.as) + "</b> " + esc(done ? "in liquidazione" : (lv.detail || "")) + jg.txt + "</span>";
+    }
+
+    var edge = Number(o.edge);
+    var edgeTxt = isNaN(edge) ? "—" : (edge > 0 ? "+" : "") + fmt(edge*100,1) + "%";
+    var edgeCls = isNaN(edge) ? "flat" : cls(edge);
+
+    return "<tr>" +
+      '<td><span class="tag t-' + esc(o.sport) + '">' + esc(SPORT_LABEL[o.sport] || o.sport) + "</span></td>" +
+      '<td class="match"><span class="nm">' + esc(o.home) + " – " + esc(o.away) + "</span>" + watchLink(o) +
+        "<small>" + esc(o.leagueName || o.league) + (o.country ? " · " + esc(o.country) : "") + " · " + esc(MARKET_LABEL[o.market] || o.market) +
+        (k ? " · " + esc(hhmm(o.kickoff)) : "") + (o.book ? " · quota " + esc(o.book) : "") + (o.watch && o.watch.tv && o.watch.tv.length ? " · TV " + esc(o.watch.tv.join(", ")) : "") + "</small></td>" +
+      '<td style="font-size:11.5px;color:#a9b8d4">' + esc(o.sel_label || o.selection) + "</td>" +
+      '<td class="r num">' + fmt(o.odds) + "</td>" +
+      '<td class="r num">' + fmt(stake) + "</td>" +
+      '<td class="r num up">+' + fmt(win) + "</td>" +
+      '<td class="r num down">−' + fmt(stake) + "</td>" +
+      '<td class="r num ' + edgeCls + '">' + edgeTxt + "</td>" +
+      '<td><span class="st ' + stc + '">' + st + "</span>" + liveHtml + "</td>" +
+      "</tr>";
+  }).join("");
+}
+
+function renderClosedChips(closed){
+  var w = closed.filter(function(c){ return c.status === "won"; }).length;
+  var l = closed.filter(function(c){ return c.status === "lost"; }).length;
+  var defs = [["all","Tutte · " + closed.length],["won","Vinte · " + w],["lost","Perse · " + l]];
+  var html = defs.map(function(d){
+    return '<span class="chip' + (closedFilter === d[0] ? " on" : "") + '" data-f="' + d[0] + '">' + d[1] + "</span>";
+  }).join("");
+  var box = $("closedChips");
+  box.innerHTML = html;
+  Array.prototype.forEach.call(box.querySelectorAll(".chip"), function(el){
+    el.onclick = function(){ closedFilter = el.getAttribute("data-f"); renderClosedChips(closed); renderClosed(closed); };
+  });
+}
+
+function renderClosed(closed){
+  var rows = closed.filter(function(c){ return closedFilter === "all" || c.status === closedFilter; });
+  var body = $("closedBody");
+  $("closedN").textContent = closed.length + " chiuse";
+  if(!rows.length){
+    body.innerHTML = '<tr><td colspan="7" class="empty">nessuna scommessa chiusa</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.slice(0, 80).map(function(c){
+    var p = Number(c.profit) || 0;
+    var res = c.result ? (c.result.hs + "–" + c.result.as) : "—";
+    return "<tr>" +
+      '<td><span class="tag t-' + esc(c.sport) + '">' + esc(SPORT_LABEL[c.sport] || c.sport) + "</span></td>" +
+      '<td class="match"><span class="nm">' + esc(c.home) + " – " + esc(c.away) + "</span>" +
+        "<small>" + esc(c.leagueName || c.league) + " · " + esc(MARKET_LABEL[c.market] || c.market) + "</small></td>" +
+      '<td style="font-size:11.5px;color:#a9b8d4">' + esc(c.sel_label || c.selection) + "</td>" +
+      '<td class="r num">' + fmt(c.odds) + "</td>" +
+      '<td class="r num">' + fmt(c.stake) + "</td>" +
+      '<td class="r num">' + esc(res) + ' <span class="st ' + (c.status === "won" ? "st-won" : "st-lost") + '">' +
+        (c.status === "won" ? "vinta" : "persa") + "</span></td>" +
+      '<td class="r num ' + cls(p) + '">' + signed(p) + "</td>" +
+      "</tr>";
+  }).join("");
+}
+
+function renderCurve(curve){
+  var box = $("chartBox");
+  if(!curve.length){ box.innerHTML = '<div class="chart-empty">in attesa dei dati…</div>'; return; }
+  var W = 1000, H = 190, pad = 8;
+  var vals = curve.map(function(p){ return Number(p.equity) || 0; });
+  var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+  // con pochi punti o valori identici la linea sarebbe piatta: allargo la scala
+  if(max - min < 1){ var mid = (max + min) / 2; min = mid - 1; max = mid + 1; }
+  var pts = vals.map(function(v, i){
+    var x = pad + (i / Math.max(1, vals.length - 1)) * (W - pad*2);
+    var y = H - pad - ((v - min) / (max - min)) * (H - pad*2);
+    return [x, y];
+  });
+  var d = pts.map(function(p, i){ return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+  var area = d + " L" + pts[pts.length-1][0].toFixed(1) + " " + (H-pad) + " L" + pts[0][0].toFixed(1) + " " + (H-pad) + " Z";
+  var last = vals[vals.length-1];
+  var up = last >= vals[0];
+  var col = up ? "#22d18b" : "#ff5c72";
+
+  // etichette min/max a destra, così il grafico non sembra vuoto
+  var labels =
+    '<text x="' + (W-4) + '" y="14" text-anchor="end" fill="#5f6f8c" font-size="11" font-family="monospace">' + fmt(max,0) + "</text>" +
+    '<text x="' + (W-4) + '" y="' + (H-4) + '" text-anchor="end" fill="#5f6f8c" font-size="11" font-family="monospace">' + fmt(min,0) + "</text>";
+
+  // punti visibili quando sono pochi
+  var dots = vals.length <= 12 ? pts.map(function(p){
+    return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="' + col + '"/>';
+  }).join("") : "";
+
+  box.innerHTML =
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%;height:190px;display:block">' +
+      '<defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="' + col + '" stop-opacity=".28"/>' +
+        '<stop offset="100%" stop-color="' + col + '" stop-opacity="0"/>' +
+      "</linearGradient></defs>" +
+      '<path d="' + area + '" fill="url(#g1)"/>' +
+      '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2" vector-effect="non-scaling-stroke"/>' +
+      dots + labels +
+    "</svg>";
+}
+
+function renderLog(log){
+  var body = $("logBody");
+  if(!log.length){ body.innerHTML = '<tr><td colspan="5" class="empty">nessun ciclo registrato</td></tr>'; return; }
+  body.innerHTML = log.slice(0, 20).map(function(l){
+    return "<tr>" +
+      '<td class="num" style="font-size:11.5px">' + esc(hhmm(l.t)) + "</td>" +
+      '<td class="r num">#' + esc(l.cycle) + "</td>" +
+      '<td class="r num">' + esc(l.placed) + "</td>" +
+      '<td class="r num">' + esc(l.closed) + "</td>" +
+      '<td class="r num">' + fmt(l.equity) + "</td>" +
+      "</tr>";
+  }).join("");
+}
+
+/* ---------------- LIVE NOW ---------------- */
+function renderLiveNow(open){
+  var now = Date.now();
+  var active = open.filter(function(o){
+    var k = parseKick(o.kickoff);
+    if(!k) return false;
+    var lv = liveOf(o.eventId);
+    if(lv && (lv.state === "in" || lv.state === "post")) return true;
+    // partita iniziata da meno di 4 ore e non ancora conclusa
+    return now >= k.getTime() && now - k.getTime() < 4*3600*1000;
+  });
+
+  $("liveN").textContent = active.length + " in corso";
+  $("liveUpd").textContent = "aggiornato " + new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+
+  var grid = $("liveGrid");
+  if(!active.length){
+    grid.innerHTML = '<div class="lv-empty">Nessuna partita in corso fra le scommesse attive. ' +
+      "Le prossime compaiono qui all'orario di inizio.</div>";
+    return;
+  }
+
+  grid.innerHTML = active.map(function(o){
+    var lv = liveOf(o.eventId) || {};
+    var hs = lv.hs !== undefined && lv.hs !== null ? lv.hs : "–";
+    var as = lv.as !== undefined && lv.as !== null ? lv.as : "–";
+    var jg = liveJudge(o, lv);
+    var vClass = jg.w === null ? "mid" : jg.w ? "win" : "lose";
+    var vTxt = jg.w === null ? "in corso" : jg.w ? "ora vincente" : "ora perdente";
+    if(lv.state === "post") vTxt = jg.w ? "vinta" : "persa";
+
+    var clock = lv.clock || lv.detail || "";
+    var stream = liveCache[o.eventId];
+
+    var playsHtml = "";
+    if(stream && stream.plays && stream.plays.length){
+      playsHtml = stream.plays.slice(0, 12).map(function(p){
+        return '<div class="play' + (p.scoring ? " scoring" : "") + '">' +
+          '<span class="t">' + esc(p.clock || "") + "</span>" +
+          '<span class="x">' + esc(p.text) + "</span></div>";
+      }).join("");
+    } else if(stream && stream.error){
+      playsHtml = '<div class="lv-empty" style="padding:10px 0;font-size:11px">' + esc(stream.error) + "</div>";
+    } else if(stream && stream.state === "pre"){
+      // non ancora iniziata: non c'è cronaca, e va detto così invece di
+      // lasciare "carico la cronaca…" per sempre
+      playsHtml = '<div class="lv-empty" style="padding:10px 0;font-size:11px">' +
+        "In attesa del fischio d'inizio \u00b7 la cronaca parte al primo minuto" +
+        (stream.detail ? " (" + esc(stream.detail) + ")" : "") + "</div>";
+    } else if(stream){
+      playsHtml = '<div class="lv-empty" style="padding:10px 0;font-size:11px">' +
+        "Nessuna azione registrata per questa partita.</div>";
+    } else {
+      playsHtml = '<div class="lv-empty" style="padding:10px 0;font-size:11px">carico la cronaca…</div>';
+    }
+
+    // da dove arriva la cronaca: Worker o accesso diretto
+    var srcTag = (stream && stream.viaDirect)
+      ? '<span style="font-weight:600;text-transform:none;letter-spacing:0;color:#5f6f8c"> \u00b7 via ESPN</span>'
+      : "";
+
+    return '<div class="lv-card">' +
+      '<div class="lv-top">' +
+        '<div class="lv-league">' + esc(o.leagueName || o.league) +
+          (clock ? '<span class="lv-clock">' + esc(clock) + "</span>" : "") + "</div>" +
+        '<div class="lv-score">' +
+          '<div class="lv-team">' + esc(o.home) + "</div>" +
+          '<div class="lv-num">' + esc(hs) + '<span class="sep">–</span>' + esc(as) + "</div>" +
+          '<div class="lv-team away">' + esc(o.away) + "</div>" +
+        "</div>" +
+      "</div>" +
+      '<div class="lv-bet">' +
+        '<div class="lv-bet-row"><span>Scommessa</span><b>' + esc(o.sel_label || o.selection) + "</b></div>" +
+        '<div class="lv-bet-row"><span>Quota · stake</span><b>' + fmt(o.odds) + " · " + fmt(o.stake) + " €</b></div>" +
+        '<div class="lv-bet-row"><span>Vincita potenziale</span><b class="up">+' + fmt((Number(o.potential)||0) - (Number(o.stake)||0)) + " €</b></div>" +
+        '<div class="lv-bet-row"><span>Guardala</span><b>' + (watchLink(o) || "non indicata") + "</b></div>" +
+        '<span class="lv-verdict ' + vClass + '">' + vTxt + "</span>" +
+      "</div>" +
+      '<div class="lv-stream">' +
+        '<div class="lv-stream-h"><span class="rec"></span> cronaca in diretta' + srcTag + "</div>" +
+        playsHtml +
+      "</div>" +
+    "</div>";
+  }).join("");
+}
+
+/* ---------------- POLLING ---------------- */
+/* DIRECT: host ESPN che il browser può raggiungere.
+   `site.api.espn.com` risponde al server ma dal browser muore con
+   "Failed to fetch": la pagina restava senza cronaca e sembrava rotta.
+   `site.web.api.espn.com` serve lo stesso JSON con CORS aperto. */
+var ESPN_DIRECT = [
+  "https://site.web.api.espn.com/apis/site/v2/sports",
+  "https://site.api.espn.com/apis/site/v2/sports"
+];
+
+function directUrl(league, eventId){
+  return ESPN_DIRECT[0] + "/" + league + "/summary?event=" + encodeURIComponent(eventId);
+}
+
+/* Normalizza la risposta ESPN nel formato usato dalla card.
+   Stessa logica di parseSummary lato server: calcio -> commentary,
+   basket -> plays. Senza questo il basket restava sempre vuoto. */
+function parseEspnSummary(d){
+  if(!d || typeof d !== "object") return null;
+  var header = d.header || {};
+  var comp = (header.competitions || [])[0] || {};
+  var comps = comp.competitors || [];
+  var home = null, away = null;
+  for(var i=0;i<comps.length;i++){
+    if(comps[i].homeAway === "home") home = comps[i];
+    if(comps[i].homeAway === "away") away = comps[i];
+  }
+  var stt = (comp.status || {}).type || {};
+  var plays = [], source = null;
+
+  if(Array.isArray(d.commentary) && d.commentary.length){
+    source = "commentary";
+    plays = d.commentary.filter(function(c){ return c && c.text; }).slice(-40).reverse()
+      .map(function(c){
+        return {
+          clock: (c.time && (c.time.displayValue || c.time.value)) || "",
+          text: String(c.text).slice(0,400),
+          scoring: !!(c.play && c.play.scoringPlay)
+        };
+      });
+  } else if(Array.isArray(d.plays) && d.plays.length){
+    source = "plays";
+    plays = d.plays.filter(function(p){ return p && p.text; }).slice(-40).reverse()
+      .map(function(p){
+        return {
+          clock: (p.clock && p.clock.displayValue) || "",
+          text: String(p.text).slice(0,400),
+          scoring: !!p.scoringPlay,
+          score: (p.homeScore != null && p.awayScore != null) ? (p.homeScore + "\u2013" + p.awayScore) : null
+        };
+      });
+  }
+
+  return {
+    eventId: String(comp.id || ""),
+    state: stt.state || "pre",
+    completed: !!stt.completed,
+    detail: stt.shortDetail || stt.detail || "",
+    clock: stt.displayClock || "",
+    home: home ? { name:(home.team||{}).displayName || "?", score: home.score } : null,
+    away: away ? { name:(away.team||{}).displayName || "?", score: away.score } : null,
+    plays: plays,
+    playSource: source,
+    updatedAt: new Date().toISOString()
+  };
+}
+
+/* Prova il Worker, poi direttamente ESPN. Almeno uno dei due deve passare. */
+function fetchStream(o){
+  var evId = o.eventId;
+  var wUrl = "/api/live/" + encodeURIComponent(o.league) + "/" + encodeURIComponent(evId);
+
+  function viaDirect(){
+    return fetch(directUrl(o.league, evId), { cache:"no-store" })
+      .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(d){
+        var p = parseEspnSummary(d);
+        if(!p) throw new Error("risposta non leggibile");
+        return p;
+      });
+  }
+
+  return api(wUrl)
+    .then(function(d){ return d; })
+    .catch(function(){
+      // il Worker non risponde (o non è deployato): si va diretti a ESPN
+      return viaDirect().then(function(p){
+        p.viaDirect = true;
+        return p;
+      });
+    })
+    .catch(function(e){
+      throw new Error(e.message || "cronaca non raggiungibile");
+    });
+}
+
+function loadLiveStreams(){
+  if(!state) return;
+  var open = state.open || [];
+  var now = Date.now();
+  var targets = open.filter(function(o){
+    if(!o.league || o.sport === "volleyball") return false;
+    var k = parseKick(o.kickoff);
+    if(!k) return false;
+    var lv = liveOf(o.eventId);
+    if(lv && (lv.state === "in" || lv.state === "post")) return true;
+    return now >= k.getTime() && now - k.getTime() < 4*3600*1000;
+  }).slice(0, 6);
+
+  if(!targets.length) return;
+
+  targets.forEach(function(o){
+    fetchStream(o)
+      .then(function(d){ liveCache[o.eventId] = d; })
+      .catch(function(e){ liveCache[o.eventId] = { error: e.message }; })
+      .then(function(){ if(state) renderLiveNow(state.open || []); });
+  });
+}
+
+function load(){
+  api("/api/state")
+    .then(function(s){
+      $("err").classList.remove("show");
+      $("liveBadge").classList.remove("off");
+      $("liveTxt").textContent = "live · " + new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+      render(s);
+      loadLiveStreams();
+    })
+    .catch(function(e){
+      $("err").classList.add("show");
+      $("errMsg").textContent = e.message + " — riprovo ogni 60 secondi.";
+      $("liveBadge").classList.add("off");
+      $("liveTxt").textContent = "offline";
+      if(e.message && /non autenticato|401/i.test(e.message)){
+        token = "";
+        localStorage.removeItem(TOKEN_KEY);
+        $("gate").classList.remove("hide");
+      }
+    })
+    .then(function(){ nextAt = Date.now() + REFRESH_MS; });
+}
+
+function tick(){
+  // in modalità locale non c'è un /api/state da interrogare: il ciclo gira
+  // ogni 60 s nel browser e non va contato come "server offline"
+  if(LOCAL_MODE) return;
+  if(!nextAt) return;
+  var left = Math.max(0, Math.round((nextAt - Date.now()) / 1000));
+  var el = $("nextIn");
+  if(el) el.textContent = " · " + left + "s";
+  if(Date.now() >= nextAt) load();
+}
+
+/* ---------------- BROKER ---------------- */
+var brkMode = "paper";
+
+Array.prototype.forEach.call($("brkMode").querySelectorAll("button"), function(b){
+  b.onclick = function(){
+    brkMode = b.getAttribute("data-m");
+    Array.prototype.forEach.call($("brkMode").querySelectorAll("button"), function(x){
+      x.classList.remove("on"); x.classList.remove("live");
+    });
+    b.classList.add("on");
+    if(brkMode === "live") b.classList.add("live");
+  };
+});
+
+function brkMsg(txt, kind){
+  var el = $("brkMsg");
+  el.textContent = txt;
+  el.className = "brk-msg" + (kind ? " " + kind : "");
+}
+
+function loadBroker(){
+  if(!token) return;
+  api("/api/broker/status")
+    .then(function(s){
+      var el = $("brkState");
+      if(!s.connected){
+        el.className = "brk-state off";
+        el.textContent = "non collegato";
+        $("brkAcct").innerHTML = "";
+        return;
+      }
+      el.className = "brk-state " + (s.mode === "live" ? "live" : "paper");
+      el.textContent = (s.mode === "live" ? "live" : "paper") + " · " + s.keyMasked;
+      brkMode = s.mode;
+      Array.prototype.forEach.call($("brkMode").querySelectorAll("button"), function(x){
+        var on = x.getAttribute("data-m") === s.mode;
+        x.classList.toggle("on", on);
+        x.classList.toggle("live", on && s.mode === "live");
+      });
+      refreshAccount();
+    })
+    .catch(function(){});
+}
+
+function refreshAccount(){
+  api("/api/broker/account")
+    .then(function(r){
+      var a = r.account;
+      $("brkAcct").innerHTML = '<div class="acct-grid">' +
+        "<div><small>Equity</small><b>" + fmt(a.equity) + "</b></div>" +
+        "<div><small>Cassa</small><b>" + fmt(a.cash) + "</b></div>" +
+        "<div><small>Potere d'acquisto</small><b>" + fmt(a.buyingPower) + "</b></div>" +
+        "<div><small>Stato</small><b>" + esc(a.status) + "</b></div>" +
+        "</div>";
+    })
+    .catch(function(e){ brkMsg(e.message, "warn"); });
+}
+
+$("brkConnect").onclick = function(){
+  var keyId = $("brkKey").value.trim();
+  var secret = $("brkSecret").value.trim();
+  if(!keyId || !secret){ brkMsg("Inserisci Key ID e Secret di Alpaca.", "err"); return; }
+  if(brkMode === "live" && !window.confirm("Passare alla modalità LIVE?\n\nGli ordini useranno denaro vero e non si possono annullare. Procedi solo se è quello che vuoi.")) return;
+
+  $("brkConnect").disabled = true;
+  brkMsg("Verifico le chiavi con Alpaca…");
+  api("/api/broker/connect", { method:"POST", body: { keyId: keyId, secret: secret, mode: brkMode } })
+    .then(function(r){
+      brkMsg("Collegato in modalità " + r.mode + ". Equity " + fmt(r.account.equity) + ".", "ok");
+      $("brkKey").value = ""; $("brkSecret").value = "";
+      loadBroker();
+    })
+    .catch(function(e){ brkMsg(e.message, "err"); })
+    .then(function(){ $("brkConnect").disabled = false; });
+};
+
+$("brkRefresh").onclick = function(){ refreshAccount(); };
+
+$("brkDisconnect").onclick = function(){
+  if(!window.confirm("Scollegare il conto broker? Le chiavi salvate verranno cancellate.")) return;
+  api("/api/broker/disconnect", { method:"POST" })
+    .then(function(){ brkMsg("Conto scollegato.", "ok"); loadBroker(); })
+    .catch(function(e){ brkMsg(e.message, "err"); });
+};
+
+/* ---------------- TELEGRAM ---------------- */
+function tgMsg(txt, kind){
+  var el = $("tgMsg");
+  el.textContent = txt;
+  el.className = "brk-msg" + (kind ? " " + kind : "");
+}
+
+function loadTelegram(){
+  if(!token) return;
+  api("/api/telegram/status")
+    .then(function(s){
+      var el = $("tgState");
+      if(!s.engineActive){
+        el.className = "brk-state off";
+        el.textContent = "non configurate";
+        return;
+      }
+      el.className = "brk-state " + (s.activeSource === "secret" ? "paper" : "live");
+      el.textContent = s.activeSource === "secret"
+        ? "attive \u00b7 da secret del Worker"
+        : "attive \u00b7 " + (s.chatMasked || "\u2022\u2022\u2022\u2022");
+    })
+    .catch(function(){});
+}
+
+$("tgConnect").onclick = function(){
+  var tk = $("tgToken").value.trim();
+  var ch = $("tgChat").value.trim();
+  if(!tk || !ch){ tgMsg("Inserisci token del bot e chat id.", "err"); return; }
+  $("tgConnect").disabled = true;
+  tgMsg("Verifico il bot con Telegram\u2026");
+  api("/api/telegram/connect", { method:"POST", body: { token: tk, chatId: ch } })
+    .then(function(r){
+      tgMsg("Collegato a @" + (r.bot && r.bot.username ? r.bot.username : "bot") +
+        (r.messageSent ? ". Messaggio di prova inviato." : "."), "ok");
+      $("tgToken").value = ""; $("tgChat").value = "";
+      loadTelegram();
+    })
+    .catch(function(e){ tgMsg(e.message, "err"); })
+    .then(function(){ $("tgConnect").disabled = false; });
+};
+
+$("tgTest").onclick = function(){
+  $("tgTest").disabled = true;
+  tgMsg("Invio il messaggio di prova\u2026");
+  api("/api/telegram/test", { method:"POST", body: {} })
+    .then(function(r){ tgMsg("Messaggio di prova inviato a Telegram.", "ok"); })
+    .catch(function(e){ tgMsg(e.message, "err"); })
+    .then(function(){ $("tgTest").disabled = false; });
+};
+
+$("tgDisconnect").onclick = function(){
+  if(!window.confirm("Rimuovere la configurazione Telegram salvata?")) return;
+  api("/api/telegram/disconnect", { method:"POST" })
+    .then(function(){ tgMsg("Configurazione rimossa.", "ok"); loadTelegram(); })
+    .catch(function(e){ tgMsg(e.message, "err"); });
+};
+
+/* ---------------- DIAGNOSTICA ---------------- */
+/* Misura dal BROWSER quali connessioni funzionano davvero, invece di
+   dichiarare "connesso" perché un flag da qualche parte è true. */
+function diagRow(name, ok, detail, ms){
+  var klass = ok === true ? "diag-ok" : ok === "warn" ? "diag-warn" : "diag-ko";
+  var label = ok === true ? "ok" : ok === "warn" ? "parziale" : "no";
+  return '<div class="diag-row">' +
+    '<span class="diag-name">' + esc(name) + "</span>" +
+    '<span class="' + klass + '">' + label + "</span>" +
+    '<span class="diag-detail">' + esc(detail) + "</span>" +
+    '<span class="diag-ms">' + (ms != null ? ms + " ms" : "") + "</span>" +
+    "</div>";
+}
+
+function probeBrowser(label, url, pick){
+  var t0 = Date.now();
+  return fetch(url, { cache:"no-store" })
+    .then(function(r){
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(function(j){
+      return { label: label, ok: true, ms: Date.now()-t0, detail: pick(j) };
+    })
+    .catch(function(e){
+      return { label: label, ok: false, ms: Date.now()-t0, detail: e.message || String(e) };
+    });
+}
+
+function runDiag(){
+  var grid = $("diagGrid");
+  var note = $("diagNote");
+  grid.innerHTML = diagRow("Verifico le connessioni\u2026", "warn", "un momento", null);
+  note.style.display = "none";
+
+  // 1) il server (il Worker o l'anteprima locale)
+  var t0 = Date.now();
+  var server = api("/api/health")
+    .then(function(h){
+      return { label: "Server (Worker)", ok: true, ms: Date.now()-t0,
+        detail: "ciclo #" + (h.cycle || 0) + " \u00b7 " + (h.open || 0) + " aperte \u00b7 equity " + fmt(h.equity) };
+    })
+    .catch(function(e){
+      return { label: "Server (Worker)", ok: false, ms: Date.now()-t0,
+        detail: "non raggiungibile \u2014 " + (e.message || e) };
+    });
+
+  // 2) i due host ESPN visti DAL BROWSER
+  var espnA = probeBrowser(
+    "ESPN web.api (browser)",
+    "https://site.web.api.espn.com/apis/site/v2/sports/soccer/ita.1/scoreboard",
+    function(j){ return (j.events || []).length + " partite Serie A"; }
+  );
+  var espnB = probeBrowser(
+    "ESPN site.api (browser)",
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/scoreboard",
+    function(j){ return (j.events || []).length + " partite Serie A"; }
+  );
+  var tsdb = probeBrowser(
+    "TheSportsDB (browser)",
+    "https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=" +
+      new Date().toISOString().slice(0,10) + "&s=Volleyball",
+    function(j){ return ((j.events || []).length) + " partite pallavolo"; }
+  );
+
+  Promise.all([server, espnA, espnB, tsdb]).then(function(res){
+    var srv = res[0], a = res[1], b = res[2], v = res[3];
+
+    // ESPN è "ok" se almeno uno dei due host risponde dal browser
+    var espnOk = a.ok || b.ok;
+    var espnDetail = a.ok ? a.detail + " \u00b7 host web.api"
+      : b.ok ? b.detail + " \u00b7 host site.api (ripiego)"
+      : "entrambi gli host bloccati: " + a.detail;
+
+    var html = "";
+    html += diagRow(srv.label, srv.ok, srv.detail, srv.ms);
+    html += diagRow("ESPN (browser)", espnOk, espnDetail, espnOk ? (a.ok ? a.ms : b.ms) : null);
+    html += diagRow(v.label, v.ok, v.detail, v.ms);
+
+    // sorgente che il motore usa per la cronaca
+    html += diagRow("Cronaca partite",
+      espnOk ? true : false,
+      espnOk ? "raggiungibile \u2014 le card live si popolano"
+             : "irraggiungibile da questo browser",
+      null);
+
+    grid.innerHTML = html;
+
+    // nota esplicativa: solo se qualcosa non va
+    var problems = [];
+    if(!srv.ok) problems.push("il server non risponde: i dati salvati e i cicli automatici non sono raggiungibili da qui");
+    if(!espnOk) problems.push("nessun host ESPN risponde dal browser: la cronaca live non pu\u00f2 caricarsi");
+    if(!v.ok) problems.push("TheSportsDB non risponde: le partite di pallavolo restano vuote");
+
+    if(problems.length){
+      note.style.display = "block";
+      note.innerHTML = "<b>Cosa non funziona e perché</b><br>" +
+        problems.map(function(p){ return "\u2022 " + esc(p); }).join("<br>") +
+        '<br><br>Il resto della pagina (login, scommesse, storico) continua a funzionare: solo le parti elencate restano vuote.';
+    }
+
+    $("diagAt").textContent = "ultimo controllo " +
+      new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  });
+}
+
+$("diagRun").onclick = runDiag;
+
+/* ---------------- AVVIO ---------------- */
+setMode("login");
+
+function bootLocal(){
+  LOCAL_MODE = true;
+  $("gate").classList.add("hide");
+  $("acctChip").style.display = "flex";
+  $("acctName").textContent = "locale";
+  var badge = $("cfBadge");
+  badge.textContent = "Solo locale";
+  badge.style.color = "#ffd479";
+  badge.style.borderColor = "#5c4410";
+  badge.style.background = "#2a1f06";
+  $("err").classList.add("show");
+  $("errMsg").innerHTML =
+    "Stai usando la modalità locale: questa pagina non ha un server dietro. " +
+    "Le scommesse vengono calcolate nel browser sui dati ESPN, ma non c'\u00e8 un motore " +
+    "che lavora a PC spento, n\u00e9 account sul server, n\u00e9 notifiche Telegram. " +
+    "Per la versione completa serve il Worker deployato.";
+  loadLocalState();
+  runDiag();
+}
+
+/* ============================================================
+   VERSIONE GITHUB — accesso con stato cifrato, limite di perdita,
+   dove vederla, scommesse reali
+   ============================================================ */
+var SRV = { cred: null, data: null };
+
+function normRepo(x){
+  var r = String(x || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/+$/, "");
+  return /^[\w.-]+\/[\w.-]+$/.test(r) ? r : "";
+}
+function srvRepo(){
+  var m = location.hostname.match(/^([^.]+)\.github\.io$/);
+  if(!m) return normRepo(localStorage.getItem("sr_repo") || "");
+  var p = location.pathname.split("/").filter(Boolean)[0];
+  if(p && !/\.html?$/.test(p)) return m[1] + "/" + p;
+  return m[1] + "/" + m[1] + ".github.io";
+}
+function b64d(x){ return Uint8Array.from(atob(x), function(c){ return c.charCodeAt(0); }); }
+function vaultOpen(env, user, pass){
+  var enc = new TextEncoder();
+  return crypto.subtle.importKey("raw", enc.encode(String(user).trim().toLowerCase() + "::" + pass), "PBKDF2", false, ["deriveKey"])
+    .then(function(km){
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64d(env.salt), iterations: env.iter, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    })
+    .then(function(key){ return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(env.iv) }, key, b64d(env.ct)); })
+    .then(function(pt){ return JSON.parse(new TextDecoder().decode(pt)); });
+}
+// e.bad = credenziali errate. I messaggi non contengono "HTTP nnn" né "Failed to fetch": il vecchio codice li scambiava per "nessun server".
+function srvLoad(repo, u, p){
+  if(!repo) return Promise.reject(new Error("Repository GitHub non riconosciuto: apri la pagina dall'indirizzo di GitHub Pages."));
+  if(!(window.crypto && crypto.subtle)) return Promise.reject(new Error("Serve una connessione sicura (https) per decifrare i dati."));
+  return fetch("https://raw.githubusercontent.com/" + repo + "/sport-data/state.enc.json?t=" + Date.now(), { cache: "no-store" })
+    .catch(function(){ throw new Error("Rete non raggiungibile: riprova tra poco."); })
+    .then(function(r){
+      if(!r.ok) throw new Error(r.status === 404 ? "Stato non trovato: il workflow «Sport Radar server» ha già girato almeno una volta?" : "Il server ha risposto con un errore (codice " + r.status + ")");
+      return r.json();
+    })
+    .then(function(env){
+      return vaultOpen(env, u, p).catch(function(){ var x = new Error("Utente o password non corretti."); x.bad = true; throw x; });
+    })
+    .then(function(d){ try{ sessionStorage.setItem("sr_state", JSON.stringify(d)); }catch(e){} return d; });
+}
+
+var _noServer = function(msg){ return Promise.reject(new Error(msg)); };
+api = function(path, opts){
+  opts = opts || {};
+  if(path === "/api/auth/login"){
+    var b = opts.body || {};
+    return srvLoad(srvRepo(), b.email, b.password).then(function(d){
+      SRV.cred = { u: b.email, p: b.password }; SRV.data = d;
+      try{ sessionStorage.setItem("sr_cred", JSON.stringify(SRV.cred)); }catch(e){}
+      return { token: "gh", user: { email: b.email, name: b.email } };
+    });
+  }
+  if(path === "/api/auth/register") return _noServer("La registrazione non serve: l'accesso è quello dei secret DASH_USER e DASH_PASS del repository.");
+  if(path === "/api/auth/logout") return Promise.resolve({});
+  if(path === "/api/auth/me") return Promise.resolve({ user: { email: SRV.cred ? SRV.cred.u : "", name: SRV.cred ? SRV.cred.u : "" } });
+  if(!SRV.cred) return _noServer("non autenticato");
+  if(path === "/api/state") return srvLoad(srvRepo(), SRV.cred.u, SRV.cred.p).then(function(d){ SRV.data = d; return d; });
+  if(path === "/api/health"){
+    return Promise.resolve(SRV.data).then(function(d){
+      if(!d) throw new Error("nessun dato");
+      return { cycle: d.cycle, open: (d.open || []).length, equity: (d.stats || {}).equity };
+    });
+  }
+  return _noServer("funzione non prevista in questa versione");
+};
+loadBroker = function(){};
+loadTelegram = function(){};
+$("acctOut").onclick = function(){
+  try{ sessionStorage.removeItem("sr_cred"); sessionStorage.removeItem("sr_state"); }catch(e){}
+  SRV.cred = null; SRV.data = null; token = "";
+  localStorage.removeItem(TOKEN_KEY);
+  $("gate").classList.remove("hide");
+  $("acctChip").style.display = "none";
+  setMode("login");
+};
+
+/* ---- dove vederla: solo canali ufficiali indicati dal feed ---- */
+function watchLink(o){
+  var w = o && o.watch;
+  if(!w || !w.url) return "";
+  return '<a class="watch" href="' + esc(w.url) + '" target="_blank" rel="noopener noreferrer">▶ Guarda / segui</a>';
+}
+
+/* ---- limite di perdita ---- */
+function renderRisk(s){
+  var r = s.risk || {};
+  var body = $("riskBody");
+  if(!r.limitPct){ body.innerHTML = '<div class="empty" style="padding:12px 0">In attesa del primo ciclo del server.</div>'; return; }
+  var lossPct = Math.max(0, Number(r.lossPct) || 0);
+  var used = Math.min(100, lossPct / r.limitPct * 100);
+  var cls2 = used >= 90 ? "r" : used >= 60 ? "a" : "g";
+  var st = r.blocked ? '<span class="rk-st stop">BLOCCATO</span>' : (r.room < 1 ? '<span class="rk-st wait">IN ATTESA</span>' : '<span class="rk-st ok">ATTIVO</span>');
+  $("riskN").textContent = "tetto " + fmt(r.limitPct, 0) + "% · " + (r.mode === "strict" ? "rigido" : "morbido");
+  body.innerHTML =
+    '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' + st +
+      '<span style="font-size:12.5px;color:#9fb0cf">' + (r.reason ? esc(r.reason) : "Il motore punta finché la perdita resta sotto il limite.") + '</span></div>' +
+    '<div class="rk-grid">' +
+      '<div><div class="k">Capitale iniziale</div><div class="v">' + fmt(r.startCapital, 0) + '</div></div>' +
+      '<div><div class="k">Soglia di stop</div><div class="v down">' + fmt(r.floor, 0) + '</div></div>' +
+      '<div><div class="k">Capitale ora</div><div class="v">' + fmt(r.equity, 2) + '</div></div>' +
+      '<div><div class="k">Perdita attuale</div><div class="v ' + (lossPct > 0 ? "down" : "up") + '">' + fmt(lossPct, 2) + '%</div></div>' +
+      '<div><div class="k">Ancora rischiabile</div><div class="v">' + fmt(r.room, 2) + '</div></div>' +
+    '</div>' +
+    '<div class="rk-bar"><div class="' + cls2 + '" style="width:' + used + '%"></div></div>' +
+    '<div class="rl-p" style="margin-top:8px">Rigido: le puntate aperte non possono mai portare il capitale sotto la soglia. Se il tetto viene raggiunto il blocco resta attivo finché non lo sblocchi tu dal workflow (<b>resume = 1</b>).</div>';
+}
+
+/* ---- scommesse reali ---- */
+function rlCopy(btn, text){
+  var done = function(){ var o = btn.textContent; btn.textContent = "Copiato"; setTimeout(function(){ btn.textContent = o; }, 1200); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function(){});
+}
+function rlLine(name, value, note){
+  return '<div style="margin:5px 0"><span class="rl-code">' + esc(name) + '</span><button class="rl-cp" data-copy="' + esc(name) + '">Copia nome</button>' +
+    (value != null ? ' <span>=</span> <span class="rl-code">' + esc(value) + '</span><button class="rl-cp" data-copy="' + esc(value) + '">Copia valore</button>' : "") +
+    (note ? ' <span style="font-size:11.5px;color:#6b7c9c">' + note + '</span>' : "") + '</div>';
+}
+function renderReal(s){
+  var re = s.real || {}, body = $("realBody"), repo = srvRepo();
+  var gh = repo ? "https://github.com/" + repo : "https://github.com";
+  var on = re.mode === "manual" && re.bankroll > 0;
+  $("realState").textContent = on ? "manuale · " + fmt(re.bankroll, 0) + " €" : "spente";
+  $("realState").className = "brk-state " + (on ? "live" : "off");
+  var h = "";
+  if(on){
+    var pc = re.pnl >= 0 ? "up" : "down";
+    h += '<div class="rk-grid" style="grid-template-columns:repeat(4,1fr)">' +
+      '<div><div class="k">Capitale reale</div><div class="v">' + fmt(re.bankroll, 2) + '</div></div>' +
+      '<div><div class="k">Capitale ora</div><div class="v">' + fmt(re.equity, 2) + '</div></div>' +
+      '<div><div class="k">Risultato</div><div class="v ' + pc + '">' + signed(re.pnl) + '</div></div>' +
+      '<div><div class="k">Soglia di stop</div><div class="v down">' + fmt(re.floor, 2) + '</div></div></div>';
+    if(re.blocked) h += '<div class="rl-warn"><b>Puntate sospese:</b> il limite di perdita o l\'interruttore di emergenza è attivo. Non giocare altre puntate finché non sblocchi.</div>';
+    h += '<h3 style="font-size:13px;margin:16px 0 6px;color:#e7edff">Puntate da giocare sul sito del tuo bookmaker</h3>';
+    var q = re.queue || [];
+    if(!q.length) h += '<div class="empty" style="padding:10px 0">Nessuna puntata in coda: compaiono qui appena il motore ne piazza una.</div>';
+    else h += '<div style="overflow-x:auto"><table class="rl-t"><thead><tr><th>Partita</th><th>Esito</th><th class="n">Quota</th><th>Dove</th><th class="n">Stake</th><th>Inizio</th><th></th></tr></thead><tbody>' +
+      q.slice(0, 25).map(function(i){
+        return '<tr><td>' + esc(i.match) + '<br><small style="color:#6b7c9c">' + esc(i.league) + '</small></td><td>' + esc(i.selection) + '</td><td class="n">' + fmt(i.odds) + '</td><td>' + esc(i.book) +
+          '</td><td class="n">' + fmt(i.stake) + '</td><td>' + esc(hhmm(i.kickoff)) + '</td><td>' + (i.watch ? '<a class="watch" href="' + esc(i.watch) + '" target="_blank" rel="noopener noreferrer">▶</a>' : '') + '</td></tr>';
+      }).join("") + '</tbody></table></div>' +
+      '<div class="rl-p" style="margin-top:8px">La quota indicata è quella vista dal motore: controlla sempre la quota reale sul sito prima di confermare. Il programma <b>non sa</b> se hai giocato davvero la puntata: il conto qui sopra presume che tu le abbia giocate tutte.</div>';
+  }else{
+    h += '<div class="rl-p">Oggi il programma lavora solo con <b>denaro simulato</b>. In modalità <b>manuale</b> il motore ti prepara l\'elenco delle puntate da giocare (partita, esito, quota, dove, importo), con lo stesso limite di perdita, e puoi riceverle su Telegram. Le giochi tu sul sito del bookmaker.</div>' +
+      '<div class="rl-warn"><b>Prima di giocare soldi veri.</b> Le quote includono il margine del bookmaker, quindi a lungo andare si perde più di quanto si vince, e questo modello è semplice e non garantisce nulla. Il tetto del 10% limita la perdita massima, non la elimina. Usa solo denaro che puoi permetterti di perdere; preferisci un conto con ricarica a importo fisso (carta prepagata o di debito) a una carta di credito; non rincorrere le perdite.</div>' +
+      '<h3 style="font-size:13px;margin:14px 0 4px;color:#e7edff">Attivare la modalità manuale</h3><ol class="rl-p" style="padding-left:20px;margin:4px 0">' +
+      '<li>Apri <a href="' + gh + '/settings/variables/actions/new" target="_blank" rel="noopener">la pagina delle Variabili</a> e crea, una alla volta:' + rlLine("REAL_MODE", "manual") + rlLine("REAL_BANKROLL", "100", "il capitale reale che vuoi mettere a rischio: scegli il tuo") + '</li>' +
+      '<li>Facoltativo, per ricevere le puntate su Telegram: nei <a href="' + gh + '/settings/secrets/actions/new" target="_blank" rel="noopener">Secret</a> crea ' + rlLine("TELEGRAM_BOT_TOKEN", null, "da @BotFather") + rlLine("TELEGRAM_CHAT_ID", null, "il tuo id chat") + '</li>' +
+      '<li>Lancia <a href="' + gh + '/actions/workflows/sport.yml" target="_blank" rel="noopener">Actions → Sport Radar server</a> con <code>force = 1</code>.</li></ol>';
+  }
+  h += '<h3 style="font-size:13px;margin:16px 0 4px;color:#e7edff">Bookmaker, carte e pagamenti</h3>' +
+    '<div class="rl-p">Soldi e puntate passano dal bookmaker, non da questa pagina: <b>il programma non chiede e non conserva numeri di carta</b>. Un bookmaker può essere collegato per piazzare le puntate in automatico solo se offre un\'API ufficiale (per esempio gli exchange di scommesse): serve il suo account e le sue regole, e si aggiunge come adattatore. Non esiste un modo legittimo di collegarsi a «tutti i siti del mondo»: la maggior parte non ha API, e in Italia si può giocare solo sugli operatori con licenza ADM (elenco su adm.gov.it).</div>';
+  body.innerHTML = h;
+  Array.prototype.forEach.call(body.querySelectorAll(".rl-cp"), function(b){ b.onclick = function(){ rlCopy(b, b.getAttribute("data-copy")); }; });
+}
+
+var _renderPlain = render;
+render = function(s){
+  _renderPlain(s);
+  try{ renderRisk(s); }catch(e){}
+  try{ renderReal(s); }catch(e){}
+};
+
+(function boot(){
+  var ok = false;
+  Promise.resolve().then(function(){
+    var c = null;
+    try{ c = JSON.parse(sessionStorage.getItem("sr_cred") || "null"); }catch(e){}
+    if(!(c && c.u && c.p)) return null;
+    return srvLoad(srvRepo(), c.u, c.p).then(function(d){ SRV.cred = c; SRV.data = d; ok = true; });
+  }).catch(function(){ try{ sessionStorage.removeItem("sr_cred"); }catch(e){} })
+    .then(function(){
+      if(!ok) return;
+      token = "gh";
+      $("gate").classList.add("hide");
+      $("acctChip").style.display = "flex";
+      $("acctName").textContent = SRV.cred.u;
+      load();
+      runDiag();
+    });
+})();
+
+setInterval(tick, 1000);
+setInterval(function(){ if(token) loadLiveStreams(); }, LIVE_MS);
+</script>
+</body>
+</html>
